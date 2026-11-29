@@ -156,10 +156,26 @@ async function handlePlay(sql,user,body,res) {
     const baseWeights=symbols.length===6?symbols.map(x=>Math.max(1,Math.round(Number(x.weight)||1))):[44,26,16,9,4,1];
     const scale=clamp(Number(user.scale)||100,5,100)/100;
     const weights=baseWeights.map((w,i)=>Math.max(1,Math.round(w*(1+(1-scale)*(5-i)*1.5))));
+    const totalWeight=weights.reduce((sum,w)=>sum+w,0);
+    const probabilities=weights.map(w=>w/totalWeight);
+    const rawTriples=symbols.length===6?symbols.map(x=>Number(x.tripleMultiplier)||0):[0,2,4,8,16,20];
+    const pairMultiplier=Number(symbols[0]?.pairMultiplier)||2;
+    const expected=factor=>{
+      let total=0;
+      for(let x=0;x<6;x++)for(let y=0;y<6;y++)for(let z=0;z<6;z++){
+        const raw=x===y&&y===z?rawTriples[x]:(x===y||y===z||x===z?pairMultiplier:0);
+        total+=probabilities[x]*probabilities[y]*probabilities[z]*Math.min(raw*factor,20);
+      }
+      return total;
+    };
+    const target=(await gameRtp(sql,"wwg"))/100;
+    let lo=0,hi=100;
+    for(let i=0;i<52;i++){const mid=(lo+hi)/2;if(expected(mid)<target)lo=mid;else hi=mid;}
+    const multiplierScale=(lo+hi)/2;
     const result=[0,1,2].map(()=>randomChoice(weights));
-    const played=await sql`SELECT public.rg_play_slot_3(
+    const played=await sql`SELECT public.rg_play_slot_3_scaled(
       ${user.id}::uuid,${key}::uuid,${stake},
-      ARRAY[${result[0]},${result[1]},${result[2]}]::int[]
+      ARRAY[${result[0]},${result[1]},${result[2]}]::int[],${multiplierScale}
     ) AS result`;
     const data=played[0].result;
     const indices=await sql`SELECT result_indices FROM public.rg_rounds
