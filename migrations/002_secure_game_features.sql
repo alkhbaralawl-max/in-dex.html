@@ -367,3 +367,9 @@ $function$;
 
 CREATE INDEX IF NOT EXISTS rg_admin_audit_created
   ON public.rg_admin_audit (created_at DESC);
+
+
+-- Admin-managed virtual wallet and game fairness controls.
+ALTER TABLE public.rg_users
+  ADD COLUMN IF NOT EXISTS scale numeric(5,2) NOT NULL DEFAULT 100 CHECK (scale BETWEEN 5 AND 100),
+  ADD COLUMN IF NOT EXISTS registration_bonus numeric(18,2) NOT NULL DEFAULT 0 CHECK (registration_bonus >= 0);
