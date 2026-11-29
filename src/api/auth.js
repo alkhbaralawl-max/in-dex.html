@@ -59,16 +59,19 @@ module.exports = async function authApi(req, res) {
       if (await tooManyAttempts(sql, req)) return send(res, 429, { error: "too_many_attempts" });
       const settingsRows = await sql`SELECT config_value FROM public.rg_app_config WHERE config_key='settings' LIMIT 1`;
       const settings = settingsRows[0]?.config_value || {};
-      if (settings.registrationEnabled === false) return send(res, 403, { error: "registration_closed" });
-
+      if (settings.registration === false || settings.registrationEnabled === false)
+        return send(res, 403, { error: "registration_closed" });
+      const configuredInitial = Number(settings.initial ?? 100000);
+      const initialBalance = settings.newZero === true ? 0 :
+        (Number.isFinite(configuredInitial) ? Math.max(0, Math.min(configuredInitial, 1000000000000)) : 100000);
       const record = newPasswordRecord(password);
       let created = null;
       for (let attempt = 0; attempt < 6 && !created; attempt++) {
         const legacyId = String(100000000 + require("node:crypto").randomInt(0, 900000000));
         try {
           const rows = await sql`INSERT INTO public.rg_users
-            (username,password_salt,password_hash,balance,display_name,legacy_user_id)
-            VALUES(${username},${record.salt},${record.hash},100000,${username},${legacyId})
+            (username,password_salt,password_hash,balance,display_name,legacy_user_id,registration_bonus)
+            VALUES(${username},${record.salt},${record.hash},${initialBalance},${username},${legacyId},${initialBalance})
             RETURNING id,username,display_name,legacy_user_id`;
           created = rows[0] || null;
         } catch (error) {
