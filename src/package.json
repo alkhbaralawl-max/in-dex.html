@@ -9,7 +9,7 @@
     "@neondatabase/serverless": "1.2.1"
   },
   "scripts": {
-    "check": "node --check api/auth.js && node --check api/app.js && node --check api/health.js && node --check lib/server.js && node --check scripts/simulate-games.js",
+    "check": "node --check api/auth.js && node --check api/app.js && node --check api/health.js && node --check lib/server.js && node --check scripts/simulate-games.js && node scripts/check-inline-js.js",
     "build": "npm run check",
     "simulate": "node scripts/simulate-games.js"
   }
