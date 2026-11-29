@@ -634,3 +634,21 @@ REVOKE ALL ON FUNCTION public.rg_virtual_withdrawal(uuid,numeric,uuid) FROM PUBL
 REVOKE ALL ON FUNCTION public.rg_admin_update_account(uuid,uuid,text,numeric,numeric,integer,integer,integer,numeric,numeric,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rg_play_slot_3(uuid,uuid,numeric,integer[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rg_play_slot_3_scaled(uuid,uuid,numeric,integer[],numeric) FROM PUBLIC;
+
+
+-- Keep the slot engine's database-side bounds aligned with the global admin settings.
+DO $settings$
+DECLARE
+  v_settings jsonb;
+  v_min numeric;
+  v_max numeric;
+BEGIN
+  SELECT config_value INTO v_settings FROM public.rg_app_config WHERE config_key='settings' LIMIT 1;
+  v_min:=coalesce(nullif(v_settings->>'minBet','')::numeric,1);
+  v_max:=coalesce(nullif(v_settings->>'maxBet','')::numeric,0);
+  IF v_max<=0 THEN v_max:=1000000000; END IF;
+  UPDATE public.rg_game_settings
+     SET config=jsonb_set(jsonb_set(config,'{minBet}',to_jsonb(v_min)),'{maxBet}',to_jsonb(v_max))
+   WHERE game_key='wild-west-gold';
+END;
+$settings$;
