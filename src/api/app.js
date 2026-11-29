@@ -56,7 +56,12 @@ async function loadConfig(sql) {
   if(!config.settings)config.settings={};
   if(!config.games)config.games={};
   if(!config.pages)config.pages={};
-  if(!config.settings.defBet)config.settings.defBet=100;
+  if(!Number.isFinite(Number(config.settings.initial)))config.settings.initial=100000;
+  if(typeof config.settings.newZero!=="boolean")config.settings.newZero=false;
+  if(!Number.isFinite(Number(config.settings.minBet)))config.settings.minBet=1;
+  if(!Number.isFinite(Number(config.settings.maxBet)))config.settings.maxBet=0;
+  if(!Number.isFinite(Number(config.settings.defBet)))config.settings.defBet=1000;
+  if(typeof config.settings.registration!=="boolean")config.settings.registration=true;
   config.settings.sportsEnabled=false;
   return config;
 }
@@ -64,6 +69,13 @@ async function gameRtp(sql, gameId) {
   const config=await loadConfig(sql);
   const game=config.games?.[gameId]||{};
   return clamp(Number(game.rtp||config.settings.rtp||96),50,99.5);
+}
+async function validateBet(sql,stake) {
+  const config=await loadConfig(sql);
+  const min=Number(config.settings.minBet??1),max=Number(config.settings.maxBet??0);
+  if(!Number.isFinite(min)||min<=0||!Number.isFinite(max)||max<0)throw new Error("invalid_bet_settings");
+  if(stake<min||(max>0&&stake>max))throw new Error("bet_out_of_range");
+  return config;
 }
 async function activeRow(sql,userId,roundId) {
   const rows=await sql`SELECT * FROM public.rg_active_games
@@ -148,7 +160,8 @@ async function handlePlay(sql,user,body,res) {
   const gameId=String(body.gameId||"");
   const stake=money(body.stake);
   const key=uuid(body.idempotencyKey);
-  if(!key||!Number.isFinite(stake)||stake<=0||stake>10000000) return send(res,400,{error:"invalid_amount"});
+  if(!key||!Number.isFinite(stake)||stake<=0||stake>1000000000) return send(res,400,{error:"invalid_amount"});
+  await validateBet(sql,stake);
   if(gameId==="wwg"||gameId==="slot"||gameId==="wild-west-gold"){
     const rows=await sql`SELECT config FROM public.rg_game_settings WHERE game_key='wild-west-gold' LIMIT 1`;
     const cfg=rows[0]?.config||{};
@@ -212,8 +225,9 @@ async function handleActiveStart(sql,user,body,res) {
   const gameId=String(body.gameId||"");
   const stake=money(body.stake);
   const key=uuid(body.idempotencyKey)||crypto.randomUUID();
-  if(!["apple","rocket","crash"].includes(gameId)||!Number.isFinite(stake)||stake<=0||stake>10000000)
+  if(!["apple","rocket","crash"].includes(gameId)||!Number.isFinite(stake)||stake<=0||stake>1000000000)
     return send(res,400,{error:"invalid_amount"});
+  await validateBet(sql,stake);
   let state={gameId,startedAt:Date.now()};
   if(gameId==="apple"){
     const safeN=clamp(Math.round(5*.8*(clamp(Number(user.scale)||100,5,100)/100)),1,5);
@@ -388,7 +402,30 @@ async function handleAdminConfigSave(sql,admin,body,res) {
   if(!allowed.has(section))return send(res,400,{error:"invalid_config_section"});
   let value=body.value;
   if(!value||typeof value!=="object"||Array.isArray(value))return send(res,400,{error:"invalid_config"});
-  if(section==="settings")value={...value,sportsEnabled:false};
+  if(section==="settings"){
+    const initial=money(value.initial??100000),minBet=money(value.minBet??1),
+      maxBet=money(value.maxBet??0),defBet=money(value.defBet??1000);
+    if(!Number.isFinite(initial)||initial<0||initial>1000000000000||
+       !Number.isFinite(minBet)||minBet<=0||!Number.isFinite(maxBet)||maxBet<0||
+       !Number.isFinite(defBet)||defBet<minBet||(maxBet>0&&defBet>maxBet))
+      return send(res,400,{error:"invalid_settings"});
+    value={...value,initial,newZero:!!value.newZero,minBet,maxBet,defBet,
+      registration:value.registration!==false,sportsEnabled:false};
+    const dbMax=maxBet>0?maxBet:1000000000;
+    await sql`UPDATE public.rg_game_settings
+      SET config=jsonb_set(jsonb_set(config,'{minBet}',to_jsonb(${minBet}::numeric)),'{maxBet}',to_jsonb(${dbMax}::numeric))
+      WHERE game_key='wild-west-gold'`;
+  }
+  if(section==="colors"){
+    for(const color of Object.values(value))
+      if(typeof color!=="string"||!/^#[0-9a-f]{6}$/i.test(color))
+        return send(res,400,{error:"invalid_color"});
+  }
+  if(section==="texts"){
+    for(const [key,textValue] of Object.entries(value))
+      if(typeof textValue!=="string"||textValue.length>4000)
+        return send(res,400,{error:"invalid_text"});
+  }
   const serialized=JSON.stringify(value);
   if(serialized.length>100000)return send(res,413,{error:"config_too_large"});
   await sql`INSERT INTO public.rg_app_config(config_key,config_value,updated_by,updated_at)
@@ -402,7 +439,9 @@ async function handleAdminConfigSave(sql,admin,body,res) {
 async function handleAdminCreateAccount(sql,admin,body,res) {
   const username=String(body.username||"").trim().toLowerCase();
   const password=String(body.password||"");
-  const initial=money(body.initialBalance===""||body.initialBalance==null?100000:body.initialBalance);
+  const config=await loadConfig(sql);
+  const defaultInitial=config.settings.newZero===true?0:Math.max(0,Number(config.settings.initial??100000)||0);
+  const initial=money(body.initialBalance===""||body.initialBalance==null?defaultInitial:body.initialBalance);
   if(!/^[a-z0-9_]{3,20}$/.test(username))return send(res,400,{error:"invalid_username"});
   if(password.length<10||password.length>256||password===username)return send(res,400,{error:"password_policy"});
   if(!Number.isFinite(initial)||initial<0||initial>1000000000)return send(res,400,{error:"invalid_amount"});
