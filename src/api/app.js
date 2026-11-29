@@ -348,8 +348,8 @@ async function handleCreditRequest(sql,user,body,res) {
   const amount=money(body.amount),method=String(body.method||"").trim().slice(0,80);
   const phone=String(body.phone||"").trim().slice(0,24),receipt=String(body.receiptData||"");
   if(!Number.isFinite(amount)||amount<=0||amount>50000)return send(res,400,{error:"invalid_amount"});
-  if(!method||!phone||!/^[0-9+\\s-]{5,24}$/.test(phone))return send(res,400,{error:"invalid_topup_details"});
-  if(receipt&&(!/^data:image\\/(jpeg|png|webp);base64,/.test(receipt)||receipt.length>2200000))
+  if(!method||!phone||!/^[0-9+\s-]{5,24}$/.test(phone))return send(res,400,{error:"invalid_topup_details"});
+  if(receipt&&(!/^data:image\/(jpeg|png|webp);base64,/.test(receipt)||receipt.length>2200000))
     return send(res,400,{error:"invalid_receipt"});
   const pending=await sql`SELECT id,status,requested_amount,created_at FROM public.rg_virtual_credit_requests
     WHERE user_id=${user.id} AND status='pending' ORDER BY created_at DESC LIMIT 1`;
