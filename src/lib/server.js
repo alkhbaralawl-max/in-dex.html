@@ -40,7 +40,9 @@ function bodyOf(req) {
   return {};
 }
 function pepper() {
-  return String(process.env.PASSWORD_PEPPER || "");
+  return String(process.env.VERCEL_ENV === "preview"
+    ? process.env.PREVIEW_PASSWORD_PEPPER || ""
+    : process.env.PASSWORD_PEPPER || "");
 }
 function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
