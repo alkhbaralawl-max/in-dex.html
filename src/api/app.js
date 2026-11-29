@@ -345,14 +345,18 @@ async function handleChatSend(sql,user,body,res) {
   return send(res,200,{message:rows[0]});
 }
 async function handleCreditRequest(sql,user,body,res) {
-  const amount=money(body.amount);
+  const amount=money(body.amount),method=String(body.method||"").trim().slice(0,80);
+  const phone=String(body.phone||"").trim().slice(0,24),receipt=String(body.receiptData||"");
   if(!Number.isFinite(amount)||amount<=0||amount>50000)return send(res,400,{error:"invalid_amount"});
+  if(!method||!phone||!/^[0-9+\\s-]{5,24}$/.test(phone))return send(res,400,{error:"invalid_topup_details"});
+  if(receipt&&(!/^data:image\\/(jpeg|png|webp);base64,/.test(receipt)||receipt.length>2200000))
+    return send(res,400,{error:"invalid_receipt"});
   const pending=await sql`SELECT id,status,requested_amount,created_at FROM public.rg_virtual_credit_requests
     WHERE user_id=${user.id} AND status='pending' ORDER BY created_at DESC LIMIT 1`;
   if(pending.length)return send(res,200,{request:pending[0],alreadyPending:true});
   const rows=await sql`INSERT INTO public.rg_virtual_credit_requests
-    (user_id,idempotency_key,requested_amount,note)
-    VALUES(${user.id},${crypto.randomUUID()}::uuid,${amount},'Virtual demo credit request only')
+    (user_id,idempotency_key,requested_amount,note,payment_method,sender_phone,receipt_data)
+    VALUES(${user.id},${crypto.randomUUID()}::uuid,${amount},'Virtual demo credit request only',${method},${phone},${receipt||null})
     RETURNING id,status,requested_amount,created_at`;
   return send(res,200,{request:rows[0]});
 }
@@ -385,6 +389,7 @@ async function handleAdminLedger(sql,res) {
 }
 async function handleAdminCreditRequests(sql,res) {
   const rows=await sql`SELECT r.id,r.requested_amount,r.status,r.note,r.created_at,
+    r.payment_method,r.sender_phone,r.receipt_data,
     u.id AS user_id,u.username,u.legacy_user_id
     FROM public.rg_virtual_credit_requests r JOIN public.rg_users u ON u.id=r.user_id
     ORDER BY r.created_at DESC LIMIT 200`;
@@ -392,7 +397,7 @@ async function handleAdminCreditRequests(sql,res) {
     id:x.id,user_id:x.user_id,legacyUserId:x.legacy_user_id||"",
     username:x.username,requested_amount:Number(x.requested_amount),status:x.status,
     created_at:x.created_at,note:"طلب رصيد افتراضي للتجربة فقط",
-    method:"رصيد افتراضي",userNumber:"",destinationNumber:"",proofUrl:""
+    method:x.payment_method||"",userNumber:x.sender_phone||"",destinationNumber:"",proofUrl:x.receipt_data||""
   }))});
 }
 async function handleAdminChatRooms(sql,res) {
