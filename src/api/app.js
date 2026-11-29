@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const {
   db, securityHeaders, send, bodyOf, getSession, checkCsrf, destroySession,
-  uuid, money, errorCode, newPasswordRecord
+  uuid, money, errorCode, newPasswordRecord, sameOrigin
 } = require("../lib/server");
 
 const READ_ONLY = new Set([
