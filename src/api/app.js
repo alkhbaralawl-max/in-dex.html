@@ -12,8 +12,17 @@ const READ_ONLY = new Set([
 const GAME_KEYS = new Set(["slot","apple","rocket","crash","wheel","plinko"]);
 const WHEEL_VALUES = [0,0,.3,0,1,0,.5,0,2,0,0,.3,1,0,.5,8,0,0,1,.3];
 const PLINKO_VALUES = [6.21,.45,3.5,.35,2.5,.2,1.5,.1,.05];
+const PLINKO_WEIGHTS = [1,8,28,56,70,56,28,8,1];
 
 function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+function calibratedMultipliers(raw, weights, target, cap) {
+  const total=weights.reduce((a,b)=>a+b,0);
+  const expected=factor=>raw.reduce((sum,value,i)=>sum+(weights[i]/total)*round2(Math.min(value*factor,cap)),0);
+  let lo=0,hi=1000;
+  for(let i=0;i<64;i++){const mid=(lo+hi)/2;if(expected(mid)<target)lo=mid;else hi=mid;}
+  const factor=(lo+hi)/2;
+  return raw.map(value=>round2(Math.min(value*factor,cap)));
+}
 function clamp(n, min, max) { return Math.max(min, Math.min(max, Number(n))); }
 function randomChoice(weights) {
   const total = weights.reduce((a,b)=>a+Math.max(0,Number(b)||0),0);
@@ -41,7 +50,7 @@ function gameIdFromKey(key) {
   return key==="wild-west-gold"||key==="slot"?"wwg":key;
 }
 async function getUser(sql, session) {
-  const rows=await sql`SELECT id,username,display_name,legacy_user_id,balance,scale,
+  const rows=await sql`SELECT id,username,display_name,legacy_user_id,balance,
     rounds,wins,losses,wagered,returned,registration_bonus,status
     FROM public.rg_users WHERE id=${session.subject_id} LIMIT 1`;
   if(!rows.length||rows[0].status!=="active") return null;
@@ -68,7 +77,7 @@ async function loadConfig(sql) {
 async function gameRtp(sql, gameId) {
   const config=await loadConfig(sql);
   const game=config.games?.[gameId]||{};
-  return clamp(Number(game.rtp||config.settings.rtp||96),50,99.5);
+  return clamp(Number(game.rtp||config.settings.rtp||95),93,96);
 }
 async function validateBet(sql,stake) {
   const config=await loadConfig(sql);
@@ -113,7 +122,7 @@ async function mePayload(sql, session) {
   ].sort((a,b)=>b.t-a.t).slice(0,100);
   return {
     user:{id:user.id,username:user.username,displayName:user.display_name||user.username,
-      legacyUserId:legacy,role:"player",scale:Number(user.scale)||100},
+      legacyUserId:legacy,role:"player"},
     wallet:{balance:Number(user.balance),rounds:Number(user.rounds),wins:Number(user.wins),
       losses:Number(user.losses),wagered:Number(user.wagered),returned:Number(user.returned),
       registration_bonus:Number(user.registration_bonus)||0},
@@ -167,8 +176,7 @@ async function handlePlay(sql,user,body,res) {
     const cfg=rows[0]?.config||{};
     const symbols=Array.isArray(cfg.symbols)?cfg.symbols:[];
     const baseWeights=symbols.length===6?symbols.map(x=>Math.max(1,Math.round(Number(x.weight)||1))):[44,26,16,9,4,1];
-    const scale=clamp(Number(user.scale)||100,5,100)/100;
-    const weights=baseWeights.map((w,i)=>Math.max(1,Math.round(w*(1+(1-scale)*(5-i)*1.5))));
+    const weights=baseWeights;
     const totalWeight=weights.reduce((sum,w)=>sum+w,0);
     const probabilities=weights.map(w=>w/totalWeight);
     const rawTriples=symbols.length===6?symbols.map(x=>Number(x.tripleMultiplier)||0):[0,2,4,8,16,20];
@@ -197,18 +205,18 @@ async function handlePlay(sql,user,body,res) {
       outcome:{symbols:(indices[0]?.result_indices||result).slice(0,3),pattern:data.pattern,multiplier:Number(data.multiplier)}});
   }
   const rtp=await gameRtp(sql,gameId);
-  const scale=clamp(Number(user.scale)||100,5,100)/100;
   let outcome={},payout=0,gameKey=gameId;
   if(gameId==="wheel"){
-    const expected=WHEEL_VALUES.reduce((a,b)=>a+b,0)/WHEEL_VALUES.length;
+    const payouts=calibratedMultipliers(WHEEL_VALUES,Array(WHEEL_VALUES.length).fill(1),rtp/100,8);
     const index=crypto.randomInt(WHEEL_VALUES.length);
-    const multiplier=round2(Math.min(WHEEL_VALUES[index]*(rtp/100)/expected*scale,8));
+    const multiplier=payouts[index];
     payout=round2(stake*multiplier);
     outcome={index,multiplier};
   } else if(gameId==="plinko"){
     const path=Array.from({length:8},()=>crypto.randomInt(2));
     const bucket=path.reduce((a,b)=>a+b,0);
-    const multiplier=round2(Math.min(PLINKO_VALUES[bucket]*(rtp/96)*scale,20));
+    const payouts=calibratedMultipliers(PLINKO_VALUES,PLINKO_WEIGHTS,rtp/100,20);
+    const multiplier=payouts[bucket];
     payout=round2(stake*multiplier);
     outcome={path,bucket,multiplier};
   } else {
@@ -230,12 +238,12 @@ async function handleActiveStart(sql,user,body,res) {
   await validateBet(sql,stake);
   let state={gameId,startedAt:Date.now()};
   if(gameId==="apple"){
-    const safeN=clamp(Math.round(5*.8*(clamp(Number(user.scale)||100,5,100)/100)),1,5);
+    const safeN=4;
     state={...state,level:0,picks:[],safeN,hazards:shuffleHazards(safeN),revealedHazards:[]};
   } else {
     const auto=Number(body.auto)>=1.01?clamp(Number(body.auto),1.01,20):0;
     const r=(crypto.randomInt(1,1000000)+.5)/1000000;
-    const effective=(await gameRtp(sql,gameId))*clamp(Number(user.scale)||100,5,100)/100/100;
+    const effective=(await gameRtp(sql,gameId))/100;
     const crashPoint=clamp(Math.floor((effective/(1-r))*100)/100,1,20);
     state={...state,auto,crashPoint};
   }
@@ -358,7 +366,7 @@ async function handleAdminAccounts(sql,res) {
     const closed=x.status!=="active";
     const customer={id:legacy,balance:Number(x.balance),rounds:Number(x.rounds),wins:Number(x.wins),
       losses:Number(x.losses),wagered:Number(x.wagered),returned:Number(x.returned),
-      regBonus:Number(x.registration_bonus)||0,scale:Number(x.scale)||100,
+      regBonus:Number(x.registration_bonus)||0,
       created:new Date(x.created_at).getTime(),last:x.last_play_at?new Date(x.last_play_at).getTime():0,
       closed};
     return {id:x.id,userId:x.id,legacyUserId:legacy,username:x.username,
@@ -491,14 +499,6 @@ async function adminAction(sql,admin,action,body,res) {
   if(action==="admin_config_save")return handleAdminConfigSave(sql,admin,body,res);
   if(action==="admin_create_account")return handleAdminCreateAccount(sql,admin,body,res);
   if(action==="admin_update_account")return handleAdminUpdateAccount(sql,admin,body,res);
-  if(action==="admin_set_scale"){
-    const userId=uuid(body.userId),scale=Number(body.scale);
-    if(!userId||!Number.isFinite(scale)||scale<5||scale>100)return send(res,400,{error:"invalid_scale"});
-    await sql`UPDATE public.rg_users SET scale=${scale} WHERE id=${userId}`;
-    await sql`INSERT INTO public.rg_admin_audit(admin_id,action,target_user,details)
-      VALUES(${admin.id},'account-scale-updated',${userId},jsonb_build_object('scale',${scale}))`;
-    return send(res,200,{ok:true,scale});
-  }
   if(action==="admin_adjust"){
     const userId=uuid(body.userId),delta=money(body.delta),key=uuid(body.idempotencyKey)||crypto.randomUUID();
     const reason=String(body.reason||"Admin virtual balance adjustment").slice(0,200);
