@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#0B1E3A">
 <title>ركن الغرب</title>
 <style>
-:root{--b:#D4AF37;--bd:#1B1508;--b2:#8B6B22;--bg:#0B0B0C;--card:#171719;--tx:#F6EDD0;--tx2:#B9A77A;--ok:#2FBF78;--er:#D85C5C;--yl:#D4AF37;--line:#3B301B}
+:root{--b:#1677D2;--bd:#0B1E3A;--b2:#245A91;--bg:#F3F6FA;--card:#fff;--tx:#172B45;--tx2:#718096;--ok:#20A464;--er:#E5484D;--yl:#FFC83D;--line:#E1E8F0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:hidden;background:var(--bg);color:var(--tx);font-family:Tahoma,"Segoe UI",Arial,sans-serif;font-size:15px}
 [hidden]{display:none!important}
@@ -178,7 +178,7 @@ canvas{display:block;width:100%}
 /* صندوق اللعب */
 .gl{background-image:radial-gradient(ellipse at 50% 0%,#ffffff0b,transparent 55%),linear-gradient(180deg,#12263d,#071321)!important}
 .gtop{background:#071321b8;border-bottom:1px solid #ffffff1a;backdrop-filter:blur(12px)}
-.gb{background:#ffffff12;border:1px solid #ffffff25;border-radius:13px;color:#f1d58e}
+.gb{background:#ffffff12;border:1px solid #ffffff25;border-radius:13px;color:#cfe1f5}
 .gx{background:#ffffff12;border:1px solid #ffffff25;transition:transform .18s,background .18s}
 .gx:active{transform:scale(.93);background:#ffffff29}
 .gc{background:linear-gradient(145deg,#ffffff17,#ffffff0a);border:1px solid #ffffff24;border-radius:19px;padding:14px;box-shadow:0 9px 25px #00000017,inset 0 1px #ffffff0c;backdrop-filter:blur(8px)}
@@ -192,12 +192,12 @@ canvas{display:block;width:100%}
 .fld input:focus{outline:none;border-color:#95c8f5;box-shadow:0 0 0 3px #95c8f533}
 .gl .btn{border-radius:14px;min-height:48px;box-shadow:0 5px 14px #00000018;transition:transform .16s,filter .16s,box-shadow .16s}
 .gl .btn:active:not(:disabled){transform:scale(.985)}
-.gl .btn.y{background:linear-gradient(135deg,#f5d98f,#d9ad58);color:#30240e}
+.gl .btn.y{background:linear-gradient(135deg,#1677D2,#245A91);color:#fff}
 .gl .btn.ok{background:linear-gradient(135deg,#31bd7b,#188452)}
 .gd{border-radius:16px;background:#ffffff0d;border:1px solid #ffffff20;padding:13px 14px}
 .gd summary{cursor:pointer;list-style:none}
 .gd summary::-webkit-details-marker{display:none}
-.gd summary:after{content:"＋";float:left;color:#efd18a}
+.gd summary:after{content:"＋";float:left;color:#9ac7ef}
 .gd[open] summary:after{content:"−"}
 .gd p{color:#d8e4f0}
 /* السلوت */
@@ -212,7 +212,7 @@ canvas{display:block;width:100%}
 .apm small{color:#d6e2ee;margin-top:3px}
 .ap{height:49px;border:1px solid #ffffff25;border-radius:14px;background:linear-gradient(145deg,#ffffff1c,#ffffff0b);box-shadow:inset 0 1px #ffffff10;transition:transform .18s,background .18s,border-color .18s}
 .ap:not(:disabled):active{transform:scale(.95)}
-.ap.act{background:#f1d17d;color:#302712;border-color:#ffebba;box-shadow:0 0 0 3px #f1d17d2b;animation:applePulse 1.7s ease-in-out infinite}
+.ap.act{background:#1677D2;color:#fff;border-color:#9ac7ef;box-shadow:0 0 0 3px #1677D233;animation:applePulse 1.7s ease-in-out infinite}
 .ap.safe{background:linear-gradient(135deg,#36bd78,#187e50);border-color:#8ce4b2;color:white;animation:appleReveal .28s ease}
 .ap.bad{background:linear-gradient(135deg,#e46b70,#9e303c);border-color:#ffabb0;color:white;animation:appleReveal .28s ease}
 .ap.dim{opacity:.64}
@@ -220,7 +220,7 @@ canvas{display:block;width:100%}
 @keyframes appleReveal{from{transform:scale(.75)}to{transform:scale(1)}}
 /* العجلة */
 .wheelwrap{width:min(84vw,340px);margin:14px auto 18px;filter:drop-shadow(0 12px 20px #0000003b)}
-.pointer{color:#f5d98d;filter:drop-shadow(0 2px 5px #000)}
+.pointer{color:#9ac7ef;filter:drop-shadow(0 2px 5px #000)}
 .wrot{transition:transform 4.5s cubic-bezier(.12,.76,.12,1)}
 #wcv{border-radius:50%;background:#ffffff08}
 /* بلينكو: تسع خانات متساوية، قيمة مختلفة لكل خانة */
@@ -455,7 +455,7 @@ const isUrl=s=>/^https?:\/\//i.test(String(s||"").trim());
 const SESS="ws_sess4";
 const CAP=20;
 
-const BASE={slot:96,apple:96,rocket:96,crash:96,wheel:95,plinko:96};
+const BASE={slot:95,apple:95,rocket:95,crash:95,wheel:95,plinko:95};
 const THEME={slot:["#8a4b08","#f0b429","#2a1808"],apple:["#1d6f3a","#5ac46a","#0e3a21"],rocket:["#7a0c2e","#ff5a3d","#2a0710"],crash:["#0B1E3A","#1677D2","#08162b"],wheel:["#4b2a8a","#a56bff","#1d1040"],plinko:["#1a2a4a","#4a7dd4","#0a1222"]};
 const EMO={slot:"🎰",apple:"🍎",rocket:"🚀",crash:"📈",wheel:"🎡",plinko:"🎯"};
 const DEFG=[
@@ -478,8 +478,8 @@ navHome:"الرئيسية",navGames:"الألعاب",navSup:"الدعم",navAct:
 btnLogin2:"تسجيل الدخول",btnReg2:"حساب جديد",btnLogin:"دخول",btnReg:"إنشاء حساب",btnOut:"تسجيل الخروج",
 phUser:"اسم المستخدم (حروف إنجليزي أو أرقام)",phPass:"كلمة السر (10 أحرف على الأقل)",phPass2:"أعد كتابة كلمة السر",
 forgotLink:"نسيت كلمة السر؟",forgotMsg:"لإعادة تعيين كلمة السر تواصل مع المشرف من صفحة الدعم المباشر.",
-payTitle:"اشحن حسابك مجانًا",payMethods:"فودافون كاش",payDestNumber:"00000000000",
-payWarn:"",phoneLbl:"رقم وهمي",phonePh:"اكتب رقمًا تجريبيًا فقط",phoneWarn:"",
+payTitle:"💳 الدفع",payMethods:"📱 فودافون كاش\n📱 اتصالات كاش\n📱 أورنج كاش\n⚡ إنستاباي\n🏪 فوري\n💳 بطاقة بنكية",payDestNumber:"00000000000",
+payWarn:"📢 طلبات الرصيد الافتراضي يراجعها المشرف يدويًا. لا توجد معالجة دفع إلكترونية مباشرة داخل الموقع.",phoneLbl:"📱 رقم الهاتف",phonePh:"اكتب رقمًا تجريبيًا فقط",phoneWarn:"⚠️ استخدم بيانات تجريبية فقط؛ لا تدخل بيانات مالية أو شخصية حقيقية في نسخة الاختبار.",
 amtLbl:"المبلغ اللي حولته",amtPh:"اكتب المبلغ",shotLbl:"ارفع صورة تجريبية",shotPh:"اختار صورة",shotPh2:"تم اختيار الصورة",
 transferBtn:"إرسال الطلب",payFooter:"",backMethods:"رجوع",payChoose:"اختار طريقة الدفع",
 payOk:"جاري الشحن، انتظر مراجعة المشرف",payApprovedTpl:"تم الدفع وتم إضافة {amount} إلى رصيدك",payRejectedTpl:"لم تتم الموافقة على طلبك",
@@ -497,7 +497,7 @@ scaleNote:"ℹ️ فرصة الفوز على حسابك مخفّضة بقرار 
 rtpNote:"عائدك الفعلي: {rtp} من كل ما راهنت به. ومهما كسبت في جولات، المنصة بتكسب على المدى الطويل.",
 btnDrop:"🎯 أسقط الكرة",btnSpinSlot:"🎰 لف",btnSpinWheel:"🎡 لف",btnStart:"▶ ابدأ",btnCash:"اسحب"
 };
-const DEFCOL={b:"#D4AF37",bd:"#1B1508",b2:"#8B6B22",bg:"#0B0B0C",ok:"#2FBF78",er:"#D85C5C",yl:"#D4AF37"};
+const DEFCOL={b:"#1677D2",bd:"#0B1E3A",b2:"#245A91",bg:"#F3F6FA",ok:"#20A464",er:"#E5484D",yl:"#FFC83D"};
 const DEFS={initial:100000,newZero:false,registration:true,minBet:1,maxBet:0,defBet:1000};
 let C={texts:DEFT,colors:DEFCOL,settings:DEFS,games:{},pages:{},matches:{}};
 function merge(c){
@@ -513,19 +513,16 @@ function games(){
   return Object.values(m).filter(g=>g.name&&BASE[g.engine]!=null).sort((a,b)=>(a.order||99)-(b.order||99));
 }
 const gOn=g=>g.on!==false;
-const rtpOf=g=>{const v=parseFloat(g.rtp);return v>=1&&v<=99.9?v:BASE[g.engine];};
+const rtpOf=g=>{const v=parseFloat(g.rtp);return v>=93&&v<=96?v:BASE[g.engine];};
 const gById=id=>games().find(g=>g.id===id);
 function pagesList(){const o=C.pages||{};return Object.keys(o).map(id=>Object.assign({id:id},o[id])).filter(p=>p.title&&p.on!==false).sort((a,b)=>(a.order||99)-(b.order||99));}
 
 let U=null,name=null,ref=null,view="home",busy=false,hold=false,authMode="login",cur=null,cat="الكل",gameCat="الكل",apLast=null,crLock=false,crFinal=null,crFlight=null,raf=0,crPollTimer=0,betSet=false,toastT=0,ovT=0,wRot=0,payM="",payImg="",plAnimating=false,lastAction=Date.now(),chatOn=false,sportsPick=null,sportsSettleBusy=false,sportsSettleQueued=false,sportScoreStarted=false,sportScoreTimer=0,chatPollTimer=0;
-const scU=()=>U?(U.scale||100)/100:1;
+
 const histArr=()=>Array.isArray(U.hist)?U.hist:Object.values(U.hist||{});
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2800);}
 function tpl(s,o){o=o||{};return String(s||"").replace(/\{(\w+)\}/g,(_,k)=>o[k]!=null?o[k]:"");}
 function applyCfg(){
-  C.texts.payTitle="رصيد افتراضي";
-  C.texts.payMethods="طلب رصيد افتراضي";
-  C.texts.payWarn="لا توجد إيداعات أو سحوبات مالية حقيقية. جميع الأرصدة افتراضية للتجربة فقط.";
   for(const k in DEFCOL)document.documentElement.style.setProperty("--"+k,C.colors[k]||DEFCOL[k]);
   document.querySelectorAll("[data-t]").forEach(e=>{e.textContent=C.texts[e.dataset.t]||"";});
   document.querySelectorAll("[data-ph]").forEach(e=>{e.placeholder=C.texts[e.dataset.ph]||"";});
@@ -734,7 +731,7 @@ function renderMe(){
   $("m1").textContent=U.rounds||0;$("m2").textContent=U.wins||0;$("m3").textContent=U.losses||0;
   $("m4").textContent=f(w);$("m5").textContent=f(r);$("m6").textContent=f(Math.max(0,w-r));
   $("mrtp").textContent=tpl(C.texts.rtpNote,{rtp:(w?(r/w*100).toFixed(1):"—")+"%"});
-  const sc=scU(),n=$("mscn");n.hidden=sc>=1;n.textContent=tpl(C.texts.scaleNote,{pct:Math.round((1-sc)*100)});
+
 }
 function renderPayBanner(){
   const box=$("payreqbanner");box.innerHTML="";
@@ -921,8 +918,7 @@ function slotRawPay(a,b,c){
   return 0;
 }
 function slotProbabilities(){
-  const scale=scU();
-  const weights=SYM.map((s,i)=>Math.max(1,Math.round(s[1]*100*(1+(1-scale)*(5-i)*1.5))));
+  const weights=SYM.map(s=>Math.round(s[1]*100));
   const total=weights.reduce((a,b)=>a+b,0);
   return weights.map(w=>w/total);
 }
@@ -976,7 +972,7 @@ function secureClientSymbol(){return Math.floor(rnd()*6);}
 
 /* ======== Apple of Fortune ======== */
 const AP_ROWS=5,AP_COLS=5,AP_REAL_P=.8,AP_CAP=8;
-function apSafeCount(){return Math.max(1,Math.min(AP_COLS,Math.round(AP_COLS*AP_REAL_P*scU())));}
+function apSafeCount(){return 4;}
 function apMult(g,k,safeN){
   const chance=Math.max(1,Math.min(AP_COLS,Number(safeN)||apSafeCount()))/AP_COLS;
   return r2(Math.min(Math.pow(1/chance,k)*(rtpOf(g)/100),AP_CAP));
@@ -1228,7 +1224,12 @@ setInterval(()=>{if(U?.cr&&!crPollTimer&&!crLock&&!(cur&&cur.g.id===U.cr.k&&!$("
 /* ======== Spin and Win ======== */
 const WH=[0,0,.3,0,1,0,.5,0,2,0,0,.3,1,0,.5,8,0,0,1,.3];
 const WC={0:"#2b3a52",.3:"#8a5a1a",.5:"#8a5a1a",1:"#245A91",2:"#20A464",8:"#d49a10"};
-function wv(g){const expected=WH.reduce((a,b)=>a+b,0)/WH.length,scale=(rtpOf(g)/100)/expected*scU();return WH.map(v=>r2(Math.min(v*scale,CAP)));}
+function calibratedDisplayMultipliers(raw,weights,target,cap){
+  const total=weights.reduce((a,b)=>a+b,0),ev=f=>raw.reduce((s,v,i)=>s+weights[i]/total*r2(Math.min(v*f,cap)),0);
+  let lo=0,hi=1000;for(let i=0;i<64;i++){const m=(lo+hi)/2;if(ev(m)<target)lo=m;else hi=m;}
+  const k=(lo+hi)/2;return raw.map(v=>r2(Math.min(v*k,cap)));
+}
+function wv(g){return calibratedDisplayMultipliers(WH,Array(WH.length).fill(1),rtpOf(g)/100,8);}
 function wheelDraw(g){
   const cv=$("wcv"),x=cv.getContext("2d"),S=cv.width,c=S/2,R=c-6,n=20,a=2*Math.PI/n,V=wv(g);
   x.clearRect(0,0,S,S);
@@ -1238,7 +1239,7 @@ function wheelDraw(g){
     x.save();x.translate(c,c);x.rotate(-Math.PI/2+(i+.5)*a);x.fillStyle="#fff";x.font="bold 14px Tahoma";x.textAlign="right";x.textBaseline="middle";
     x.fillText(V[i]?"×"+V[i]:"0",R-12,0);x.restore();
   }
-  x.beginPath();x.arc(c,c,26,0,7);x.fillStyle="#0B1E3A";x.fill();x.lineWidth=4;x.strokeStyle="#FFC83D";x.stroke();
+  x.beginPath();x.arc(c,c,26,0,7);x.fillStyle="#0B1E3A";x.fill();x.lineWidth=4;x.strokeStyle="#1677D2";x.stroke();
 }
 ENG.wheel={open(g,b){
   wRot=0;
@@ -1262,10 +1263,7 @@ async function wheelSpin(g){
 /* ======== Plinko ======== */
 const PL_ROWS=8,PL_COEF=[1,8,28,56,70,56,28,8,1],PL_RAW=[6.21,.45,3.5,.35,2.5,.2,1.5,.1,.05];
 const multText=n=>Number(n).toLocaleString("en",{minimumFractionDigits:2,maximumFractionDigits:4});
-function plMults(g){
-  const scale=(rtpOf(g)/96)*scU();
-  return PL_RAW.map(v=>Math.min(v*scale,CAP));
-}
+function plMults(g){return calibratedDisplayMultipliers(PL_RAW,PL_COEF,rtpOf(g)/100,CAP);}
 function resetBall(){
   const ball=$("plball");if(!ball)return;
   ball.style.transition="none";ball.style.left="50%";ball.style.top="3%";ball.style.transform="rotate(0deg)";
@@ -1331,7 +1329,7 @@ function mapAccount(data){
   const active=data.active||null;
   return {
     id:a.legacyUserId||a.id,userId:a.id,username:a.username,displayName:a.displayName,role:a.role,closed:false,
-    scale:Number(a.scale)||100,balance:Number(w.balance)||0,rounds:Number(w.rounds)||0,wins:Number(w.wins)||0,losses:Number(w.losses)||0,
+    balance:Number(w.balance)||0,rounds:Number(w.rounds)||0,wins:Number(w.wins)||0,losses:Number(w.losses)||0,
     wagered:Number(w.wagered)||0,returned:Number(w.returned)||0,
     hist:(data.history||[]).map(x=>({g:x.g,bet:Number(x.bet),win:Number(x.win),t:Number(x.t),i:x.i})),sportsBets:bets,
     ap:active&&active.gameId==="apple"?{k:active.gameId,bet:active.stake,level:active.level,picks:active.picks||[],safeN:active.safeN,hazards:active.revealedHazards||[],roundId:active.id,version:active.version}:null,
