@@ -59,7 +59,7 @@ function playApple() {
 }
 function playCrash() {
   const r=(randInt(1000000)+.5)/1000000;
-  const point=Math.max(1,Math.min(20,Math.floor((RTP/100/(1-r))*100)/100));
+  const point=Math.max(1,Math.min(20,Math.ceil((RTP/100/(1-r))*100)/100));
   return point>CRASH_TARGET?round2(BET*CRASH_TARGET):0;
 }
 function playWheel() { return round2(BET*wheelPayouts[randInt(WHEEL.length)]); }
