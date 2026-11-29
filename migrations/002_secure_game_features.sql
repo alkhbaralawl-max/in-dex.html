@@ -528,3 +528,97 @@ BEGIN
     'payout',v_payout,'bet',p_bet,'balance',v_after,'replayed',false);
 END;
 $function$;
+
+
+CREATE OR REPLACE FUNCTION public.rg_play_slot_3_scaled(
+  p_user_id uuid,
+  p_idempotency_key uuid,
+  p_bet numeric,
+  p_results integer[],
+  p_multiplier_scale numeric
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_user public.rg_users%ROWTYPE;
+  v_old public.rg_rounds%ROWTYPE;
+  v_cfg jsonb;
+  v_symbols jsonb;
+  v_max_count integer;
+  v_symbol integer;
+  v_mult numeric := 0;
+  v_payout numeric(18,2) := 0;
+  v_after numeric(18,2);
+  v_pattern text := 'no-match';
+  v_symbol_ids jsonb;
+  v_stored_indices integer[];
+BEGIN
+  IF p_results IS NULL OR cardinality(p_results)<>3
+     OR EXISTS(SELECT 1 FROM unnest(p_results) x WHERE x<0 OR x>5) THEN
+    RAISE EXCEPTION 'invalid_results';
+  END IF;
+  IF p_multiplier_scale IS NULL OR p_multiplier_scale<0 OR p_multiplier_scale>100 THEN
+    RAISE EXCEPTION 'invalid_multiplier_scale';
+  END IF;
+
+  SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+  SELECT * INTO v_old FROM public.rg_rounds
+    WHERE user_id=p_user_id AND idempotency_key=p_idempotency_key;
+  IF FOUND THEN
+    RETURN jsonb_build_object('roundId',v_old.id,'symbols',v_old.result_symbols,
+      'pattern',v_old.pattern,'multiplier',v_old.multiplier,'payout',v_old.payout,
+      'bet',v_old.bet,'balance',v_old.balance_after,'replayed',true);
+  END IF;
+  IF v_user.status<>'active' THEN RAISE EXCEPTION 'account_locked'; END IF;
+  IF p_bet IS NULL OR p_bet<=0 OR p_bet<>round(p_bet,2) THEN RAISE EXCEPTION 'invalid_bet'; END IF;
+
+  SELECT config INTO v_cfg FROM public.rg_game_settings WHERE game_key='wild-west-gold';
+  IF v_cfg IS NULL THEN RAISE EXCEPTION 'game_not_configured'; END IF;
+  IF p_bet<(v_cfg->>'minBet')::numeric OR p_bet>(v_cfg->>'maxBet')::numeric THEN
+    RAISE EXCEPTION 'bet_out_of_range';
+  END IF;
+  IF v_user.balance<p_bet THEN RAISE EXCEPTION 'insufficient_balance'; END IF;
+
+  v_symbols:=v_cfg->'symbols';
+  SELECT max(n) INTO v_max_count
+    FROM (SELECT x,count(*) n FROM unnest(p_results) x GROUP BY x) q;
+  IF v_max_count=3 THEN
+    v_symbol:=p_results[1];v_pattern:='three-kind';
+    v_mult:=coalesce((v_symbols->v_symbol->>'tripleMultiplier')::numeric,0);
+  ELSIF v_max_count=2 THEN
+    SELECT x INTO v_symbol FROM
+      (SELECT x,count(*) n FROM unnest(p_results) x GROUP BY x) q WHERE n=2 LIMIT 1;
+    v_pattern:='one-pair';
+    v_mult:=coalesce((v_symbols->v_symbol->>'pairMultiplier')::numeric,0);
+  END IF;
+  v_mult:=least(v_mult*p_multiplier_scale,20);
+  IF v_mult<0 THEN RAISE EXCEPTION 'invalid_multiplier_config'; END IF;
+
+  v_payout:=round(p_bet*v_mult,2);
+  v_after:=round(v_user.balance-p_bet+v_payout,2);
+  v_stored_indices:=ARRAY[p_results[1],p_results[2],p_results[3],p_results[1]];
+  SELECT jsonb_agg(v_symbols->i ORDER BY ord) INTO v_symbol_ids
+    FROM unnest(v_stored_indices) WITH ORDINALITY AS r(i,ord);
+
+  UPDATE public.rg_users
+     SET balance=v_after,rounds=rounds+1,
+         wins=wins+CASE WHEN v_payout>p_bet THEN 1 ELSE 0 END,
+         losses=losses+CASE WHEN v_payout<p_bet THEN 1 ELSE 0 END,
+         wagered=wagered+p_bet,returned=returned+v_payout,last_play_at=now()
+   WHERE id=p_user_id;
+  INSERT INTO public.rg_rounds(user_id,idempotency_key,bet,result_indices,result_symbols,
+    pattern,multiplier,payout,balance_after)
+  VALUES(p_user_id,p_idempotency_key,p_bet,v_stored_indices,v_symbol_ids,
+    v_pattern,v_mult,v_payout,v_after);
+  INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+  VALUES(p_user_id,'round:'||p_idempotency_key::text,'game-round',v_payout-p_bet,v_after,v_pattern);
+
+  RETURN jsonb_build_object('roundId',(SELECT id FROM public.rg_rounds
+    WHERE user_id=p_user_id AND idempotency_key=p_idempotency_key),
+    'symbols',v_symbol_ids,'pattern',v_pattern,'multiplier',v_mult,
+    'payout',v_payout,'bet',p_bet,'balance',v_after,'replayed',false);
+END;
+$function$;
