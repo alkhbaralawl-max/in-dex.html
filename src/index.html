@@ -1057,7 +1057,7 @@ const K=0.35;
 const STARS=Array.from({length:45},()=>[Math.random(),Math.random(),Math.random()*1.6+.4]);
 function genCp(g){
   const r=rnd();
-  let c=Math.floor((rtpOf(g)/100)/(1-r)*100)/100;
+  let c=Math.ceil((rtpOf(g)/100)/(1-r)*100)/100;
   if(c<1)c=1;if(c>CAP)c=CAP;
   return c;
 }
