@@ -244,7 +244,7 @@ async function handleActiveStart(sql,user,body,res) {
     const auto=Number(body.auto)>=1.01?clamp(Number(body.auto),1.01,20):0;
     const r=(crypto.randomInt(1,1000000)+.5)/1000000;
     const effective=(await gameRtp(sql,gameId))/100;
-    const crashPoint=clamp(Math.floor((effective/(1-r))*100)/100,1,20);
+    const crashPoint=clamp(Math.ceil((effective/(1-r))*100)/100,1,20);
     state={...state,auto,crashPoint};
   }
   const started=await sql`SELECT public.rg_start_active_game(
