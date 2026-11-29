@@ -1,0 +1,14 @@
+{
+  "name": "rukn-algharb-secure",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.1"
+  },
+  "scripts": {
+    "check": "node --check api/auth.js && node --check api/app.js && node --check api/health.js && node --check lib/server.js"
+  }
+}
