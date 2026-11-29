@@ -920,8 +920,14 @@ function slotRawPay(a,b,c){
   if(a===b||b===c||a===c)return 2;
   return 0;
 }
+function slotProbabilities(){
+  const scale=scU();
+  const weights=SYM.map((s,i)=>Math.max(1,Math.round(s[1]*100*(1+(1-scale)*(5-i)*1.5))));
+  const total=weights.reduce((a,b)=>a+b,0);
+  return weights.map(w=>w/total);
+}
 function slotExact(g){
-  const P=SYM.map(s=>s[1]),target=rtpOf(g)/100;
+  const P=slotProbabilities(),target=rtpOf(g)/100;
   const expected=scale=>{
     let total=0;
     for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++)
@@ -938,7 +944,7 @@ function slotExact(g){
 function slotPayoutOf(g,a,b,c,scale){
   return r2(Math.min(slotRawPay(a,b,c)*scale,CAP));
 }
-function pickSym(){const r=rnd();let a=0;for(let i=0;i<6;i++){a+=SYM[i][1];if(r<a)return i;}return 5;}
+function pickSym(){const P=slotProbabilities(),r=rnd();let a=0;for(let i=0;i<6;i++){a+=P[i];if(r<a)return i;}return 5;}
 ENG.slot={open(g,b){
   const scale=slotExact(g);
   const pt=SYM.map((s,i)=>'<div class="row2"><span>'+s[0]+s[0]+s[0]+'</span><b>×'+slotPayoutOf(g,i,i,i,scale)+'</b></div>').join("")+'<div class="row2"><span>رمزين متشابهين (أي مكان)</span><b>×'+slotPayoutOf(g,0,0,1,scale)+'</b></div>';  b.innerHTML='<div class="gc"><div class="reels"><div class="reel" id="r0">🤠</div><div class="reel" id="r1">🐴</div><div class="reel" id="r2">🔫</div></div></div>'+
