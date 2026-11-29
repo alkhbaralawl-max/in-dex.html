@@ -361,7 +361,7 @@ async function handleCreditRequest(sql,user,body,res) {
   return send(res,200,{request:rows[0]});
 }
 async function handleAdminAccounts(sql,res) {
-  const rows=await sql`SELECT id,username,display_name,legacy_user_id,balance,scale,
+  const rows=await sql`SELECT id,username,display_name,legacy_user_id,balance,
     rounds,wins,losses,wagered,returned,registration_bonus,status,created_at,last_play_at
     FROM public.rg_users ORDER BY created_at DESC LIMIT 1000`;
   const used=new Set(rows.filter(x=>x.legacy_user_id).map(x=>String(x.legacy_user_id)));
@@ -428,6 +428,14 @@ async function handleAdminConfigSave(sql,admin,body,res) {
     await sql`UPDATE public.rg_game_settings
       SET config=jsonb_set(jsonb_set(config,'{minBet}',to_jsonb(${minBet}::numeric)),'{maxBet}',to_jsonb(${dbMax}::numeric))
       WHERE game_key='wild-west-gold'`;
+  }
+  if(section==="games"){
+    const allowed=new Set(["wwg","apple","rocket","wheel","crash","plinko"]);
+    for(const [id,game] of Object.entries(value)){
+      if(!allowed.has(id))return send(res,400,{error:"only_six_games_allowed"});
+      if(game&&game.rtp!=null&&game.rtp!==""&&(!Number.isFinite(Number(game.rtp))||Number(game.rtp)<93||Number(game.rtp)>96))
+        return send(res,400,{error:"rtp_must_be_93_to_96"});
+    }
   }
   if(section==="colors"){
     for(const color of Object.values(value))
