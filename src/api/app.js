@@ -556,10 +556,9 @@ module.exports = async function appApi(req,res) {
     return send(res,400,{error:"unsupported_action"});
   }catch(error){
     const code=errorCode(error);
-    const status=code==="admin_required"?403:
-      ["insufficient_virtual_balance","active_game_exists","account_locked"].includes(code)?409:
-      ["user_not_found","active_game_not_found"].includes(code)?404:
-      ["round_version_conflict"].includes(code)?409:400;
+    const status=code==="server_error"?500:code==="admin_required"?403:
+      ["insufficient_virtual_balance","active_game_exists","account_locked","round_version_conflict"].includes(code)?409:
+      ["user_not_found","active_game_not_found"].includes(code)?404:400;
     return send(res,status,{error:code});
   }
 };
