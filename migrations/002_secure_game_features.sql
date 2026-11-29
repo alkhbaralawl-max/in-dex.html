@@ -426,6 +426,12 @@ BEGIN
          password_hash=coalesce(p_password_hash,password_hash)
    WHERE id=p_user_id;
 
+  -- Revoke every existing user session when an administrator changes the password.
+  IF p_password_salt IS NOT NULL AND p_password_hash IS NOT NULL THEN
+    UPDATE public.rg_sessions SET expires_at=now()
+     WHERE kind='user' AND subject_id=p_user_id;
+  END IF;
+
   IF v_delta<>0 THEN
     INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
     VALUES(p_user_id,'admin-account-edit:'||gen_random_uuid()::text,'admin-account-edit',
