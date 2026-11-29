@@ -373,3 +373,68 @@ CREATE INDEX IF NOT EXISTS rg_admin_audit_created
 ALTER TABLE public.rg_users
   ADD COLUMN IF NOT EXISTS scale numeric(5,2) NOT NULL DEFAULT 100 CHECK (scale BETWEEN 5 AND 100),
   ADD COLUMN IF NOT EXISTS registration_bonus numeric(18,2) NOT NULL DEFAULT 0 CHECK (registration_bonus >= 0);
+
+
+CREATE OR REPLACE FUNCTION public.rg_admin_update_account(
+  p_admin_id uuid,
+  p_user_id uuid,
+  p_legacy_user_id text,
+  p_balance numeric,
+  p_registration_bonus numeric,
+  p_rounds integer,
+  p_wins integer,
+  p_losses integer,
+  p_wagered numeric,
+  p_returned numeric,
+  p_password_salt text DEFAULT NULL,
+  p_password_hash text DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_user public.rg_users%ROWTYPE;
+  v_delta numeric(18,2);
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.rg_admins WHERE id=p_admin_id) THEN
+    RAISE EXCEPTION 'admin_required';
+  END IF;
+  IF p_legacy_user_id !~ '^[0-9]{9}$' THEN RAISE EXCEPTION 'invalid_legacy_user_id'; END IF;
+  IF p_balance IS NULL OR p_balance<0 OR p_registration_bonus IS NULL OR p_registration_bonus<0 THEN
+    RAISE EXCEPTION 'invalid_wallet_values';
+  END IF;
+  IF p_rounds<0 OR p_wins<0 OR p_losses<0 OR p_wagered<0 OR p_returned<0 THEN
+    RAISE EXCEPTION 'invalid_stats';
+  END IF;
+
+  SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+  IF EXISTS (SELECT 1 FROM public.rg_users WHERE legacy_user_id=p_legacy_user_id AND id<>p_user_id) THEN
+    RAISE EXCEPTION 'legacy_user_id_taken';
+  END IF;
+
+  v_delta:=round(p_balance-v_user.balance,2);
+  UPDATE public.rg_users
+     SET legacy_user_id=p_legacy_user_id,
+         balance=round(p_balance,2),
+         registration_bonus=round(p_registration_bonus,2),
+         rounds=p_rounds,wins=p_wins,losses=p_losses,
+         wagered=round(p_wagered,2),returned=round(p_returned,2),
+         password_salt=coalesce(p_password_salt,password_salt),
+         password_hash=coalesce(p_password_hash,password_hash)
+   WHERE id=p_user_id;
+
+  IF v_delta<>0 THEN
+    INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+    VALUES(p_user_id,'admin-account-edit:'||gen_random_uuid()::text,'admin-account-edit',
+           v_delta,round(p_balance,2),'Admin account edit');
+  END IF;
+
+  INSERT INTO public.rg_admin_audit(admin_id,action,target_user,details)
+  VALUES(p_admin_id,'account-updated',p_user_id,
+         jsonb_build_object('legacy_user_id',p_legacy_user_id,'balance_delta',v_delta));
+
+  RETURN jsonb_build_object('userId',p_user_id,'legacyUserId',p_legacy_user_id,'balance',round(p_balance,2));
+END;
+$function$;
