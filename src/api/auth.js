@@ -26,7 +26,9 @@ async function bootstrapAdmin(sql) {
   const count = await sql`SELECT count(*)::int AS n FROM public.rg_admins`;
   if (Number(count[0]?.n || 0) > 0) return;
   const username = cleanUsername(process.env.BOOTSTRAP_ADMIN_USER);
-  const password = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "");
+  const password = String(process.env.VERCEL_ENV === "preview"
+    ? process.env.PREVIEW_BOOTSTRAP_ADMIN_PASSWORD || ""
+    : process.env.BOOTSTRAP_ADMIN_PASSWORD || "");
   if (!validUsername(username) || password.length < 16) return;
   const record = newPasswordRecord(password);
   await sql`INSERT INTO public.rg_admins(username,password_salt,password_hash)
