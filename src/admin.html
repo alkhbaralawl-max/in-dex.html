@@ -6,6 +6,21 @@
 <title>لوحة المشرف</title>
 <style>
 *{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
+body{background:#090909;color:#f6edd0}
+.card{background:#171719;border:1px solid #3b301b}
+input,button,textarea,select{border-color:#8b6b22}
+button{background:#b58a2a;color:#100d06}
+button.r{background:#9d3434;color:#fff}
+button.b{background:#8b6b22;color:#fff}
+button.y{background:#d4af37;color:#100d06}
+.stat{background:#241e10}
+.stat b,.idbig,.sec,.hint{color:#d4af37}
+.nav{background:#090909;border-color:#8b6b22}
+.nav button.on{color:#d4af37;background:#1b160b}
+.acc{border-color:#5d491e}
+.ctrl{background:#11100d}
+.line{border-color:#3b301b}
+
 [hidden]{display:none!important}
 body{margin:0;background:#0f1a2a;color:#e8eef5;padding:12px 12px 84px;display:flex;justify-content:center}
 .w{width:100%;max-width:600px}.card{background:#172a40;border-radius:14px;padding:12px;margin-bottom:10px}
@@ -429,12 +444,12 @@ function pagesForm(){
 
 async function payAct(key,approve){
   const x=PL.find(p=>p._key===key);if(!x)return;
-  if(!confirm(approve?"تأكيد الدفع وإضافة الرصيد الافتراضي لهذا الحساب؟":"تأكيد رفض الطلب؟"))return;
+  if(!confirm(approve?"تأكيد اعتماد الرصيد الافتراضي لهذا الحساب؟":"تأكيد رفض الطلب؟"))return;
   try{await apiCall("admin_credit_review",{requestId:x._key,approve:!!approve});await refreshAll();}catch(e){alert(displayError(e));}
 }
 function payRender(){
   const box=$("paylog");box.innerHTML="";const pending=PL.filter(x=>x.status==="pending"),done=PL.filter(x=>x.status!=="pending");
-  const s=el("div","card");s.appendChild(el("div","sec","⏳ طلبات الشحن المعلقة ("+pending.length+")"));if(!pending.length)s.appendChild(el("div","hint gray","لا توجد طلبات معلقة."));
+  const s=el("div","card");s.appendChild(el("div","sec","⏳ طلبات الرصيد الافتراضي المعلقة ("+pending.length+")"));if(!pending.length)s.appendChild(el("div","hint gray","لا توجد طلبات معلقة."));
   pending.forEach(x=>{
     const c=el("div","acc");c.appendChild(el("div","line","👤 الحساب: "+x.name+" — ID: "+x.id));
     c.appendChild(el("div","line","⏰ الوقت: "+fdate(x.t)));c.appendChild(el("div","idbig",f(x.amt)));
@@ -443,9 +458,9 @@ function payRender(){
     if(x.userNumber)c.appendChild(el("div","line","رقم صاحب الطلب: "+x.userNumber));
     if(x.note)c.appendChild(el("div","line","ملاحظة: "+x.note));
     if(x.proofUrl){const im=el("img");im.src=x.proofUrl;im.alt="صورة الطلب";im.style.cssText="width:100%;max-width:320px;max-height:260px;object-fit:contain;border-radius:12px;background:#fff";c.appendChild(im);}
-    const row=el("div","two");btn(row,"تم الدفع — أضف الرصيد","",()=>payAct(x._key,true));btn(row,"لم تتم الموافقة","r",()=>payAct(x._key,false));c.appendChild(row);s.appendChild(c);
+    const row=el("div","two");btn(row,"اعتماد الرصيد الافتراضي","",()=>payAct(x._key,true));btn(row,"لم تتم الموافقة","r",()=>payAct(x._key,false));c.appendChild(row);s.appendChild(c);
   });box.appendChild(s);
-  const h=el("div","card");h.appendChild(el("div","sec","سجل الطلبات المنتهية"));if(!done.length)h.appendChild(el("div","hint gray","لا يوجد."));done.slice(0,100).forEach(x=>h.appendChild(el("div","line",fdate(x.t)+" — "+x.name+" ("+x.id+") — "+f(x.amt)+" — "+(x.status==="approved"?"تم الدفع": "لم تتم الموافقة"))));box.appendChild(h);
+  const h=el("div","card");h.appendChild(el("div","sec","سجل الطلبات المنتهية"));if(!done.length)h.appendChild(el("div","hint gray","لا يوجد."));done.slice(0,100).forEach(x=>h.appendChild(el("div","line",fdate(x.t)+" — "+x.name+" ("+x.id+") — "+f(x.amt)+" — "+(x.status==="approved"?"تم اعتماد الرصيد": "لم تتم الموافقة"))));box.appendChild(h);
 }
 function chatListRender(){
   const box=$("chatlist");if(!box)return;box.innerHTML="";const rooms=Object.entries(chatRooms).sort((a,b)=>(b[1].last||0)-(a[1].last||0)),c=el("div","card");c.appendChild(el("div","sec","💬 محادثات اللاعبين ("+rooms.length+")"));if(!rooms.length)c.appendChild(el("div","hint gray","لا توجد محادثات بعد."));
