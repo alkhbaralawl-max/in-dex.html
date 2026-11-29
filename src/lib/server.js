@@ -148,6 +148,11 @@ function errorCode(error) {
   if (m.includes("username_taken") || error?.code === "23505") return "username_taken";
   if (m.includes("round_version_conflict")) return "round_version_conflict";
   if (m.includes("credit_request_not_found")) return "credit_request_not_found";
+  if (m.includes("active_game_not_found")) return "active_game_not_found";
+  if (m.includes("legacy_user_id_taken")) return "legacy_user_id_taken";
+  if (m.includes("invalid_legacy_user_id")) return "invalid_legacy_user_id";
+  if (m.includes("invalid_move")) return "invalid_move";
+  if (m.includes("invalid_cashout")) return "invalid_cashout";
   return "server_error";
 }
 module.exports = {
