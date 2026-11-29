@@ -1,0 +1,21 @@
+name: Secure repair checks
+on:
+  push:
+    branches:
+      - security-repair/2026-11-29
+  pull_request:
+    branches:
+      - main
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check server files
+        working-directory: src
+        run: |
+          npm install
+          npm run check
