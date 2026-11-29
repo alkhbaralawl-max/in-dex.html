@@ -2,9 +2,21 @@ const crypto = require("node:crypto");
 const { neon } = require("@neondatabase/serverless");
 
 let sqlClient;
+const PREVIEW_NEON_HOST = "ep-divine-scene-ba276axk-pooler.c-8.eu-central-1.aws.neon.tech";
 function db() {
   if (!process.env.DATABASE_URL) throw new Error("database_not_configured");
-  if (!sqlClient) sqlClient = neon(process.env.DATABASE_URL);
+  if (!sqlClient) {
+    let connection = process.env.DATABASE_URL;
+    // Preview deployments must never write to the production Neon branch.
+    // The preview endpoint shares the project's cloned role credentials.
+    if (process.env.VERCEL_ENV === "preview") {
+      connection = connection.replace(/@[^/]+/, "@" + PREVIEW_NEON_HOST);
+      if (!connection.includes("@" + PREVIEW_NEON_HOST + "/")) {
+        throw new Error("preview_database_route_failed");
+      }
+    }
+    sqlClient = neon(connection);
+  }
   return sqlClient;
 }
 function securityHeaders(res) {
