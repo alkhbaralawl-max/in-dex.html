@@ -236,7 +236,7 @@ DECLARE
   v_after numeric(18,2);
   v_status text;
 BEGIN
-  IF p_game_key NOT IN ('slot','apple','rocket','crash','wheel','dice') THEN RAISE EXCEPTION 'invalid_game'; END IF;
+  IF p_game_key NOT IN ('slot','apple','rocket','crash','wheel','plinko','dice') THEN RAISE EXCEPTION 'invalid_game'; END IF;
   IF p_idempotency_key IS NULL OR p_bet IS NULL OR p_bet<=0 OR p_bet<>round(p_bet,2) THEN
     RAISE EXCEPTION 'invalid_bet';
   END IF;
