@@ -7,7 +7,7 @@ const {
 const READ_ONLY = new Set([
   "me","public_config","chat_list","my_credit_requests",
   "admin_accounts","admin_config_get","admin_ledger",
-  "admin_credit_requests","admin_chat_rooms","crash_tick","crash_status"
+  "admin_credit_requests","admin_chat_rooms"
 ]);
 const GAME_KEYS = new Set(["slot","apple","rocket","crash","wheel","plinko"]);
 const WHEEL_VALUES = [0,0,.3,0,1,0,.5,0,2,0,0,.3,1,0,.5,8,0,0,1,.3];
