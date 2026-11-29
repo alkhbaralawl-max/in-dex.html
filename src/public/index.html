@@ -1148,7 +1148,7 @@ function crLoop(){
       if(!U?.cr){crPollTimer=0;return;}
       const c=U.cr;
       try{
-        const data=await apiCall("crash_tick",{roundId:c.roundId},false);
+        const data=await apiCall("crash_tick",{roundId:c.roundId});
         if(data.active){
           const cb=$("ccash");if(cb&&cur&&cur.g.id===c.k)cb.textContent=C.texts.btnCash+" "+f(c.bet*data.multiplier);
           crPollTimer=setTimeout(tick,500);
