@@ -622,3 +622,14 @@ BEGIN
     'payout',v_payout,'bet',p_bet,'balance',v_after,'replayed',false);
 END;
 $function$;
+
+
+-- SECURITY DEFINER routines are callable only by the trusted server-side database role.
+REVOKE ALL ON FUNCTION public.rg_start_active_game(uuid,text,uuid,numeric,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_update_active_game(uuid,uuid,integer,jsonb,text,numeric,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_settle_game_round(uuid,text,uuid,numeric,jsonb,numeric) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_review_virtual_credit_request(uuid,uuid,boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_virtual_withdrawal(uuid,numeric,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_admin_update_account(uuid,uuid,text,numeric,numeric,integer,integer,integer,numeric,numeric,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_play_slot_3(uuid,uuid,numeric,integer[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rg_play_slot_3_scaled(uuid,uuid,numeric,integer[],numeric) FROM PUBLIC;
