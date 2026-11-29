@@ -326,11 +326,6 @@ canvas{display:block;width:100%}
   <div class="ban" id="ban"><h2 data-t="banT"></h2><p data-t="banD"></p><button class="btn y" id="banbtn" data-t="banBtn"></button><div class="em">🚀</div></div>
   <div id="payreqbanner"></div>
   <div class="warn" data-t="notice"></div>
-  <section class="matches-section">
-    <div class="matches-heading"><div><b>⚽ مباريات اليوم</b><small>اختر نتيجة في تجربة برصيد افتراضي</small></div><span id="matchesCount" class="matches-count">0 مباراة</span></div>
-    <div id="matchesList" class="matches-list"></div>
-    <div id="matchesEmpty" class="matches-empty">لا توجد مباريات مضافة حاليًا.</div>
-  </section>
   <div class="edu" data-t="eduNote"></div>
 </main>
 
@@ -384,7 +379,6 @@ canvas{display:block;width:100%}
 <main id="v_me" hidden>
   <div class="gh"><h1 data-t="meTitle"></h1></div>
   <div class="card prof"><div class="av">👤</div><b id="mname" style="font-size:18px"></b><br><div class="idb">ID: <span id="mid"></span></div>
-    <div class="note" style="margin:8px 0" id="mscn" hidden></div>
     <div class="grid3"><div class="sb"><b id="m1">0</b><span data-t="lblRounds"></span></div><div class="sb"><b id="m2">0</b><span data-t="lblWins"></span></div><div class="sb"><b id="m3">0</b><span data-t="lblLoss"></span></div>
       <div class="sb"><b id="m4">0</b><span data-t="lblWager"></span></div><div class="sb"><b id="m5">0</b><span data-t="lblReturn"></span></div><div class="sb"><b id="m6">0</b><span data-t="lblNet"></span></div></div>
     <div style="margin-top:12px;color:var(--tx2)" data-t="lblBal"></div><div style="font-size:26px;font-weight:bold;color:var(--b)" id="mbal"></div>
@@ -493,7 +487,7 @@ ruleCrash:"اضغط ابدأ فيبدأ المضاعف يرتفع، واضغط �
 ruleWheel:"20 خانة بمضاعفات مختلفة. أغلبها خسارة كاملة أو جزئية، وخانات نادرة بمكاسب كبيرة. أقصى مضاعف ×{cap}. العائد النظري {rtp}% (أفضلية المنصة {edge}%).",
 rulePlinko:"الكرة بتنزل من فوق وتتنطط يمين أو شمال 8 مرات، وتستقر في خانة لها مضاعف. أقصى مضاعف ×{cap}. العائد النظري {rtp}%.",
 riskLoseLbl:"⚠️ لو غلطت تخسر",riskWinLbl:"لو نجحت تكسب",riskCashLbl:"لو سحبت الآن",riskSurvLbl:"فرصة النجاة في كل صف",riskOneWrong:"غلطة واحدة وتخسر رهانك كله",
-scaleNote:"ℹ️ فرصة الفوز على حسابك مخفّضة بقرار المشرف ({pct}% خسارة إضافية).",
+
 rtpNote:"عائدك الفعلي: {rtp} من كل ما راهنت به. ومهما كسبت في جولات، المنصة بتكسب على المدى الطويل.",
 btnDrop:"🎯 أسقط الكرة",btnSpinSlot:"🎰 لف",btnSpinWheel:"🎡 لف",btnStart:"▶ ابدأ",btnCash:"اسحب"
 };
@@ -510,7 +504,7 @@ function games(){
   const m={};DEFG.forEach(g=>m[g.id]=Object.assign({},g));
   const o=C.games||{};
   for(const id in o)m[id]=Object.assign(m[id]||{id:id},o[id],{id:id});
-  return Object.values(m).filter(g=>g.name&&BASE[g.engine]!=null).sort((a,b)=>(a.order||99)-(b.order||99));
+  return Object.values(m).filter(g=>["wwg","apple","rocket","wheel","crash","plinko"].includes(g.id)&&g.name&&BASE[g.engine]!=null).sort((a,b)=>(a.order||99)-(b.order||99));
 }
 const gOn=g=>g.on!==false;
 const rtpOf=g=>{const v=parseFloat(g.rtp);return v>=93&&v<=96?v:BASE[g.engine];};
