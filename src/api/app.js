@@ -431,8 +431,8 @@ async function handleAdminConfigSave(sql,admin,body,res) {
   }
   if(section==="games"){
     const allowed=new Set(["wwg","apple","rocket","wheel","crash","plinko"]);
+    value=Object.fromEntries(Object.entries(value).filter(([id])=>allowed.has(id)));
     for(const [id,game] of Object.entries(value)){
-      if(!allowed.has(id))return send(res,400,{error:"only_six_games_allowed"});
       if(game&&game.rtp!=null&&game.rtp!==""&&(!Number.isFinite(Number(game.rtp))||Number(game.rtp)<93||Number(game.rtp)>96))
         return send(res,400,{error:"rtp_must_be_93_to_96"});
     }
