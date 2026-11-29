@@ -1,0 +1,369 @@
+-- Rukn Al-Gharb: additive security and feature-parity migration.
+-- Safe to apply to a preview branch first. No existing rows are deleted or rewritten.
+
+ALTER TABLE public.rg_users
+  ADD COLUMN IF NOT EXISTS legacy_user_id text,
+  ADD COLUMN IF NOT EXISTS display_name text;
+
+CREATE UNIQUE INDEX IF NOT EXISTS rg_users_legacy_user_id_unique
+  ON public.rg_users (legacy_user_id)
+  WHERE legacy_user_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public.rg_active_games (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.rg_users(id),
+  game_key text NOT NULL,
+  idempotency_key uuid NOT NULL,
+  bet numeric(18,2) NOT NULL CHECK (bet > 0),
+  status text NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active','settled','lost','cashed_out','cancelled')),
+  state jsonb NOT NULL DEFAULT '{}'::jsonb,
+  outcome jsonb,
+  payout numeric(18,2) NOT NULL DEFAULT 0 CHECK (payout >= 0),
+  balance_after numeric(18,2),
+  version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+  started_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  UNIQUE (user_id, idempotency_key)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS rg_active_games_one_active_per_user
+  ON public.rg_active_games (user_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS rg_active_games_user_created
+  ON public.rg_active_games (user_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.rg_game_rounds (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.rg_users(id),
+  game_key text NOT NULL,
+  idempotency_key uuid NOT NULL,
+  bet numeric(18,2) NOT NULL CHECK (bet > 0),
+  outcome jsonb NOT NULL,
+  payout numeric(18,2) NOT NULL DEFAULT 0 CHECK (payout >= 0),
+  net numeric(18,2) NOT NULL,
+  balance_after numeric(18,2) NOT NULL,
+  status text NOT NULL CHECK (status IN ('won','lost','cashed_out','void')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS rg_game_rounds_user_created
+  ON public.rg_game_rounds (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.rg_chat_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.rg_users(id),
+  sender_role text NOT NULL CHECK (sender_role IN ('player','admin')),
+  message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 2000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS rg_chat_messages_user_created
+  ON public.rg_chat_messages (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.rg_virtual_credit_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.rg_users(id),
+  idempotency_key uuid NOT NULL,
+  requested_amount numeric(18,2) NOT NULL CHECK (requested_amount > 0),
+  note text NOT NULL DEFAULT '' CHECK (char_length(note) <= 500),
+  status text NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','approved','rejected')),
+  reviewed_by uuid REFERENCES public.rg_admins(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  reviewed_at timestamptz,
+  UNIQUE (user_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS rg_virtual_credit_requests_status_created
+  ON public.rg_virtual_credit_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS rg_virtual_credit_requests_user_created
+  ON public.rg_virtual_credit_requests (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.rg_app_config (
+  config_key text PRIMARY KEY,
+  config_value jsonb NOT NULL,
+  updated_by uuid REFERENCES public.rg_admins(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION public.rg_start_active_game(
+  p_user_id uuid,
+  p_game_key text,
+  p_idempotency_key uuid,
+  p_bet numeric,
+  p_initial_state jsonb DEFAULT '{}'::jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_user public.rg_users%ROWTYPE;
+  v_old public.rg_active_games%ROWTYPE;
+  v_round_id uuid;
+  v_after numeric(18,2);
+BEGIN
+  IF p_idempotency_key IS NULL OR p_game_key NOT IN ('slot','apple','rocket','crash','wheel','dice') THEN
+    RAISE EXCEPTION 'invalid_game_request';
+  END IF;
+
+  SELECT * INTO v_old FROM public.rg_active_games
+   WHERE user_id=p_user_id AND idempotency_key=p_idempotency_key;
+  IF FOUND THEN
+    RETURN jsonb_build_object('roundId',v_old.id,'balance',v_old.balance_after,
+      'active',v_old.state,'status',v_old.status,'version',v_old.version,'replayed',true);
+  END IF;
+
+  SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+  IF v_user.status <> 'active' THEN RAISE EXCEPTION 'account_locked'; END IF;
+  IF p_bet IS NULL OR p_bet <= 0 OR p_bet <> round(p_bet,2) THEN RAISE EXCEPTION 'invalid_bet'; END IF;
+  IF v_user.balance < p_bet THEN RAISE EXCEPTION 'insufficient_balance'; END IF;
+  IF EXISTS (SELECT 1 FROM public.rg_active_games WHERE user_id=p_user_id AND status='active') THEN
+    RAISE EXCEPTION 'active_game_exists';
+  END IF;
+
+  v_after := round(v_user.balance-p_bet,2);
+  UPDATE public.rg_users
+     SET balance=v_after, wagered=wagered+p_bet, last_play_at=now()
+   WHERE id=p_user_id;
+
+  INSERT INTO public.rg_active_games(user_id,game_key,idempotency_key,bet,state,balance_after)
+  VALUES(p_user_id,p_game_key,p_idempotency_key,p_bet,coalesce(p_initial_state,'{}'::jsonb),v_after)
+  RETURNING id INTO v_round_id;
+
+  INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+  VALUES(p_user_id,'game-start:'||v_round_id::text,'game-start',-p_bet,v_after,left(p_game_key,100));
+
+  RETURN jsonb_build_object('roundId',v_round_id,'balance',v_after,
+    'active',coalesce(p_initial_state,'{}'::jsonb),'status','active','version',1,'replayed',false);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rg_update_active_game(
+  p_user_id uuid,
+  p_round_id uuid,
+  p_expected_version integer,
+  p_new_state jsonb,
+  p_status text DEFAULT 'active',
+  p_payout numeric DEFAULT 0,
+  p_outcome jsonb DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_game public.rg_active_games%ROWTYPE;
+  v_user public.rg_users%ROWTYPE;
+  v_after numeric(18,2);
+  v_round_status text;
+BEGIN
+  SELECT * INTO v_game FROM public.rg_active_games
+   WHERE id=p_round_id AND user_id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'active_game_not_found'; END IF;
+
+  IF v_game.status <> 'active' THEN
+    RETURN jsonb_build_object('roundId',v_game.id,'status',v_game.status,
+      'balance',v_game.balance_after,'payout',v_game.payout,'replayed',true);
+  END IF;
+  IF v_game.version <> p_expected_version THEN RAISE EXCEPTION 'round_version_conflict'; END IF;
+  IF p_status NOT IN ('active','settled','lost','cashed_out') THEN RAISE EXCEPTION 'invalid_round_status'; END IF;
+  IF p_payout IS NULL OR p_payout < 0 OR p_payout <> round(p_payout,2) THEN RAISE EXCEPTION 'invalid_payout'; END IF;
+
+  IF p_status='active' THEN
+    UPDATE public.rg_active_games
+       SET state=coalesce(p_new_state,state), version=version+1, updated_at=now()
+     WHERE id=p_round_id;
+    RETURN jsonb_build_object('roundId',p_round_id,'status','active',
+      'balance',v_game.balance_after,'state',coalesce(p_new_state,v_game.state),
+      'version',v_game.version+1,'replayed',false);
+  END IF;
+
+  IF p_status='lost' AND p_payout <> 0 THEN RAISE EXCEPTION 'invalid_loss_payout'; END IF;
+
+  SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+  v_after := round(v_user.balance+p_payout,2);
+  UPDATE public.rg_users
+     SET balance=v_after,
+         returned=returned+p_payout,
+         rounds=rounds+1,
+         wins=wins+CASE WHEN p_payout>v_game.bet THEN 1 ELSE 0 END,
+         losses=losses+CASE WHEN p_payout<v_game.bet THEN 1 ELSE 0 END
+   WHERE id=p_user_id;
+
+  v_round_status := CASE WHEN p_status='lost' THEN 'lost'
+                         WHEN p_status='cashed_out' THEN 'cashed_out'
+                         WHEN p_payout>v_game.bet THEN 'won'
+                         WHEN p_payout<v_game.bet THEN 'lost'
+                         ELSE 'void' END;
+
+  UPDATE public.rg_active_games
+     SET status=p_status,state=coalesce(p_new_state,state),outcome=coalesce(p_outcome,'{}'::jsonb),
+         payout=p_payout,balance_after=v_after,version=version+1,updated_at=now(),finished_at=now()
+   WHERE id=p_round_id;
+
+  INSERT INTO public.rg_game_rounds(user_id,game_key,idempotency_key,bet,outcome,payout,net,balance_after,status)
+  VALUES(p_user_id,v_game.game_key,v_game.idempotency_key,v_game.bet,
+         coalesce(p_outcome,'{}'::jsonb),p_payout,p_payout-v_game.bet,v_after,v_round_status)
+  ON CONFLICT (user_id,idempotency_key) DO NOTHING;
+
+  INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+  VALUES(p_user_id,'game-settle:'||p_round_id::text,'game-settlement',p_payout,v_after,left(v_game.game_key,100))
+  ON CONFLICT (event_key) DO NOTHING;
+
+  RETURN jsonb_build_object('roundId',p_round_id,'status',p_status,'balance',v_after,
+    'payout',p_payout,'outcome',coalesce(p_outcome,'{}'::jsonb),'replayed',false);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rg_settle_game_round(
+  p_user_id uuid,
+  p_game_key text,
+  p_idempotency_key uuid,
+  p_bet numeric,
+  p_outcome jsonb,
+  p_payout numeric
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_user public.rg_users%ROWTYPE;
+  v_old public.rg_game_rounds%ROWTYPE;
+  v_after numeric(18,2);
+  v_status text;
+BEGIN
+  IF p_game_key NOT IN ('slot','apple','rocket','crash','wheel','dice') THEN RAISE EXCEPTION 'invalid_game'; END IF;
+  IF p_idempotency_key IS NULL OR p_bet IS NULL OR p_bet<=0 OR p_bet<>round(p_bet,2) THEN
+    RAISE EXCEPTION 'invalid_bet';
+  END IF;
+  IF p_payout IS NULL OR p_payout<0 OR p_payout<>round(p_payout,2) THEN RAISE EXCEPTION 'invalid_payout'; END IF;
+  IF p_outcome IS NULL THEN RAISE EXCEPTION 'invalid_outcome'; END IF;
+
+  SELECT * INTO v_old FROM public.rg_game_rounds
+   WHERE user_id=p_user_id AND idempotency_key=p_idempotency_key;
+  IF FOUND THEN
+    RETURN jsonb_build_object('roundId',v_old.id,'balance',v_old.balance_after,
+      'payout',v_old.payout,'outcome',v_old.outcome,'replayed',true);
+  END IF;
+
+  SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+  IF v_user.status <> 'active' THEN RAISE EXCEPTION 'account_locked'; END IF;
+  IF EXISTS (SELECT 1 FROM public.rg_active_games WHERE user_id=p_user_id AND status='active') THEN
+    RAISE EXCEPTION 'active_game_exists';
+  END IF;
+  IF v_user.balance<p_bet THEN RAISE EXCEPTION 'insufficient_balance'; END IF;
+
+  v_after:=round(v_user.balance-p_bet+p_payout,2);
+  v_status:=CASE WHEN p_payout>p_bet THEN 'won' WHEN p_payout<p_bet THEN 'lost' ELSE 'void' END;
+
+  UPDATE public.rg_users
+     SET balance=v_after,wagered=wagered+p_bet,returned=returned+p_payout,
+         rounds=rounds+1,
+         wins=wins+CASE WHEN p_payout>p_bet THEN 1 ELSE 0 END,
+         losses=losses+CASE WHEN p_payout<p_bet THEN 1 ELSE 0 END,
+         last_play_at=now()
+   WHERE id=p_user_id;
+
+  INSERT INTO public.rg_game_rounds(user_id,game_key,idempotency_key,bet,outcome,payout,net,balance_after,status)
+  VALUES(p_user_id,p_game_key,p_idempotency_key,p_bet,p_outcome,p_payout,p_payout-p_bet,v_after,v_status)
+  RETURNING * INTO v_old;
+
+  INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+  VALUES(p_user_id,'game-round:'||p_idempotency_key::text,'game-round',p_payout-p_bet,v_after,left(p_game_key,100));
+
+  RETURN jsonb_build_object('roundId',v_old.id,'balance',v_after,'payout',p_payout,
+    'outcome',p_outcome,'replayed',false);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rg_review_virtual_credit_request(
+  p_request_id uuid,
+  p_admin_id uuid,
+  p_approve boolean
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_req public.rg_virtual_credit_requests%ROWTYPE;
+  v_user public.rg_users%ROWTYPE;
+  v_after numeric(18,2);
+  v_status text;
+BEGIN
+  SELECT * INTO v_req FROM public.rg_virtual_credit_requests WHERE id=p_request_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'credit_request_not_found'; END IF;
+  IF v_req.status <> 'pending' THEN
+    RETURN jsonb_build_object('duplicate',true,'status',v_req.status);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.rg_admins WHERE id=p_admin_id) THEN
+    RAISE EXCEPTION 'admin_required';
+  END IF;
+
+  v_status:=CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END;
+  IF p_approve THEN
+    SELECT * INTO v_user FROM public.rg_users WHERE id=v_req.user_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+    v_after:=round(v_user.balance+v_req.requested_amount,2);
+    UPDATE public.rg_users SET balance=v_after WHERE id=v_req.user_id;
+    INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+    VALUES(v_req.user_id,'virtual-credit:'||v_req.id::text,'virtual-credit',
+           v_req.requested_amount,v_after,'Approved virtual credit request');
+  ELSE
+    SELECT balance INTO v_after FROM public.rg_users WHERE id=v_req.user_id;
+  END IF;
+
+  UPDATE public.rg_virtual_credit_requests
+     SET status=v_status,reviewed_by=p_admin_id,reviewed_at=now()
+   WHERE id=p_request_id;
+  INSERT INTO public.rg_admin_audit(admin_id,action,target_user,details)
+  VALUES(p_admin_id,'virtual-credit-'||v_status,v_req.user_id,
+         jsonb_build_object('request_id',p_request_id,'amount',v_req.requested_amount));
+
+  RETURN jsonb_build_object('duplicate',false,'status',v_status,'balance',v_after);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rg_virtual_withdrawal(
+  p_user_id uuid,
+  p_amount numeric,
+  p_idempotency_key uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_user public.rg_users%ROWTYPE;
+  v_after numeric(18,2);
+  v_event_key text;
+BEGIN
+  IF p_idempotency_key IS NULL OR p_amount IS NULL OR p_amount<=0 OR p_amount<>round(p_amount,2) THEN
+    RAISE EXCEPTION 'invalid_amount';
+  END IF;
+  v_event_key:='virtual-withdrawal:'||p_user_id::text||':'||p_idempotency_key::text;
+  IF EXISTS (SELECT 1 FROM public.rg_wallet_ledger WHERE event_key=v_event_key) THEN
+    SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id;
+    RETURN jsonb_build_object('duplicate',true,'balance',v_user.balance);
+  END IF;
+
+  SELECT * INTO v_user FROM public.rg_users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+  IF v_user.status <> 'active' THEN RAISE EXCEPTION 'account_locked'; END IF;
+  IF v_user.balance<p_amount THEN RAISE EXCEPTION 'insufficient_balance'; END IF;
+  v_after:=round(v_user.balance-p_amount,2);
+  UPDATE public.rg_users SET balance=v_after WHERE id=p_user_id;
+  INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
+  VALUES(p_user_id,v_event_key,'virtual-withdrawal',-p_amount,v_after,'Virtual demo withdrawal only');
+  RETURN jsonb_build_object('duplicate',false,'balance',v_after);
+END;
+$function$;
+
+CREATE INDEX IF NOT EXISTS rg_admin_audit_created
+  ON public.rg_admin_audit (created_at DESC);
