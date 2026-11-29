@@ -310,6 +310,7 @@ BEGIN
   IF p_approve THEN
     SELECT * INTO v_user FROM public.rg_users WHERE id=v_req.user_id FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'user_not_found'; END IF;
+    IF v_user.status<>'active' THEN RAISE EXCEPTION 'account_locked'; END IF;
     v_after:=round(v_user.balance+v_req.requested_amount,2);
     UPDATE public.rg_users SET balance=v_after WHERE id=v_req.user_id;
     INSERT INTO public.rg_wallet_ledger(user_id,event_key,event_type,delta,balance_after,note)
