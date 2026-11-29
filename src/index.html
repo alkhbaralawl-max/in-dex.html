@@ -367,11 +367,11 @@ canvas{display:block;width:100%}
       <label class="plb" hidden>رقم مهم</label>
       <div class="fi" id="paydest" hidden style="height:auto;min-height:48px;display:flex;align-items:center;font-weight:800;letter-spacing:1px">00000000000</div>
       <label class="plb" id="phoneLbl" hidden>رقم وهمي</label>
-      <input class="fi" id="pphone" hidden type="text" inputmode="numeric" maxlength="20" placeholder="اكتب رقمًا تجريبيًا فقط">
+      <label class="plb" id="phoneLbl">📱 رقم الهاتف</label><input class="fi" id="pphone" type="text" inputmode="numeric" maxlength="24" placeholder="اكتب رقمًا تجريبيًا فقط"><div class="fakewarn" id="phoneWarn">⚠️ استخدم بيانات تجريبية فقط.</div>
       <label class="plb" id="amtLbl">مبلغ الرصيد الافتراضي المطلوب</label>
       <input class="fi" id="pamt" type="text" inputmode="numeric" placeholder="اكتب المبلغ">
-      <label class="plb" id="shotLbl" hidden>ارفع صورة تجريبية</label>
-      <label class="upbox" for="payproof" id="prooflabel" hidden>اختار صورة</label>
+      <label class="plb" id="shotLbl">🧾 صورة إيصال تجريبية (اختياري)</label>
+      <label class="upbox" for="payproof" id="prooflabel">اضغط لرفع صورة تجريبية (اختياري)</label>
       <input id="payproof" type="file" accept="image/png,image/jpeg,image/webp" hidden>
       <img id="proofpreview" hidden style="max-width:100%;max-height:180px;border-radius:10px;margin:0 auto 10px">
       <button class="btn full" id="psend" data-t="transferBtn"></button><div class="msg" id="payres"></div>
@@ -803,7 +803,7 @@ function payClick(method){
   payM=String(method||"").slice(0,80);$("paylist").hidden=true;$("paymsgbox").hidden=false;
   $("pmethod").textContent=payM;
   $("paydest").textContent=String(C.texts.payDestNumber||"00000000000");
-  $("phoneLbl").textContent=C.texts.phoneLbl||"رقم وهمي";
+  $("phoneLbl").textContent=C.texts.phoneLbl||"📱 رقم الهاتف";$("phoneWarn").textContent=C.texts.phoneWarn||"⚠️ استخدم بيانات تجريبية فقط.";
   $("pphone").placeholder=C.texts.phonePh||"اكتب رقمًا تجريبيًا فقط";
   $("amtLbl").textContent=C.texts.amtLbl||"المبلغ اللي حولته";
   $("shotLbl").textContent=C.texts.shotLbl||"ارفع صورة تجريبية";
@@ -836,14 +836,15 @@ async function loadMyCreditRequests(){
   box.textContent=status+" — "+f(Number(x.requested_amount)||0);
 }
 $("psend").onclick=async()=>{
-  const amt=parseFloat(nd($("pamt").value)),res=$("payres");
+  const amt=parseFloat(nd($("pamt").value)),phone=nd($("pphone").value).trim(),res=$("payres");
   const bad=t=>{res.textContent=t;res.style.color="var(--er)";};
   if(!(amt>0))return bad(C.texts.errBetVal);
+  if(!/^[0-9+\\s-]{5,24}$/.test(phone))return bad("اكتب رقم هاتف تجريبي صحيحًا.");
   if(amt>50000)return bad("الحد الأقصى للطلب 50,000");
-  $("psend").disabled=true;res.textContent="جاري إرسال طلب الرصيد الافتراضي...";res.style.color="";
+  $("psend").disabled=true;res.textContent="جاري إرسال طلب الشحن للمراجعة...";res.style.color="";
   try{
-    await apiCall("credit_request",{amount:r2(amt),idempotencyKey:crypto.randomUUID()});
-    res.textContent="تم إرسال طلب الرصيد الافتراضي للمراجعة.";res.style.color="var(--ok)";
+    await apiCall("credit_request",{amount:r2(amt),method:payM,phone,receiptData:payProofData,idempotencyKey:crypto.randomUUID()});
+    res.textContent="تم إرسال طلب الشحن للمراجعة اليدوية.";res.style.color="var(--ok)";
     $("pamt").value="";if($("pphone"))$("pphone").value="";
     if($("payproof"))$("payproof").value="";if($("proofpreview"))$("proofpreview").hidden=true;payProofData="";
     await loadMyCreditRequests();
