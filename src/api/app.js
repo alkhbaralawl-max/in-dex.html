@@ -343,7 +343,7 @@ async function handleAdminLedger(sql,res) {
     u.username,u.legacy_user_id,u.id AS user_id
     FROM public.rg_wallet_ledger l JOIN public.rg_users u ON u.id=l.user_id
     ORDER BY l.created_at DESC LIMIT 300`;
-  return send(res,200,{transactions:rows});
+  return send(res,200,{ledger:rows,transactions:rows});
 }
 async function handleAdminCreditRequests(sql,res) {
   const rows=await sql`SELECT r.id,r.requested_amount,r.status,r.note,r.created_at,
@@ -351,9 +351,10 @@ async function handleAdminCreditRequests(sql,res) {
     FROM public.rg_virtual_credit_requests r JOIN public.rg_users u ON u.id=r.user_id
     ORDER BY r.created_at DESC LIMIT 200`;
   return send(res,200,{requests:rows.map(x=>({
-    _key:x.id,id:x.legacy_user_id||"",userId:x.user_id,name:x.username,
-    amt:Number(x.requested_amount),status:x.status,t:new Date(x.created_at).getTime(),
-    note:"طلب رصيد افتراضي للتجربة فقط",method:"رصيد افتراضي",userNumber:"",destinationNumber:"",proofUrl:""
+    id:x.id,user_id:x.user_id,legacyUserId:x.legacy_user_id||"",
+    username:x.username,requested_amount:Number(x.requested_amount),status:x.status,
+    created_at:x.created_at,note:"طلب رصيد افتراضي للتجربة فقط",
+    method:"رصيد افتراضي",userNumber:"",destinationNumber:"",proofUrl:""
   }))});
 }
 async function handleAdminChatRooms(sql,res) {
