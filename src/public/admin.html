@@ -238,8 +238,8 @@ const isDef=id=>DEFG.some(g=>g.id===id);
 function engSelect(v){const s=el("select");for(const k in ENGL){const o=el("option","",ENGL[k]);o.value=k;if(k===v)o.selected=true;s.appendChild(o);}return s;}
 function gamesForm(){
   const box=$("gf");box.innerHTML="";
-  box.appendChild(el("div","card",""));
-  box.appendChild(el("div","hint gray","الألعاب الست المعتمدة فقط؛ يمكن تعديل الاسم والوصف والمظهر والعائد النظري ضمن النطاق المسموح."));
+  box.appendChild(el("div","sec","🎮 الألعاب الست المعتمدة"));
+  box.appendChild(el("div","hint gray","يمكن تعديل الاسم والوصف والمظهر والعائد النظري ضمن النطاق المسموح، ولا يمكن إضافة ألعاب أخرى."));
   mergedGames().filter(g=>["wwg","apple","rocket","wheel","crash","plinko"].includes(g.id)).forEach(g=>{
     const c=el("div","card"),gc=el("div","gcard");c.appendChild(el("div","sec",(isDef(g.id)?"🎮 ":"🆕 ")+g.name));const L=(t,x)=>{gc.appendChild(el("label","",t));gc.appendChild(x);return x;};
     const nm=el("input");nm.value=g.name||"";const ds=el("input");ds.value=g.desc||"";const cat=el("input");cat.value=g.cat||"";const tg=el("input");tg.value=g.tag||"";const im=el("input");im.value=g.img||"";im.placeholder="https://...";const od=el("input");od.inputMode="numeric";od.value=g.order||"";const rt=el("input");rt.inputMode="decimal";rt.value=g.rtp||"";rt.placeholder="95% افتراضيًا (النطاق 93–96%)";const en=engSelect(g.engine);const on=el("input");on.type="checkbox";on.checked=g.on!==false;on.style.cssText="width:auto;margin-left:8px";
