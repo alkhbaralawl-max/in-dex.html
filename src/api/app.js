@@ -156,16 +156,16 @@ async function handlePlay(sql,user,body,res) {
     const baseWeights=symbols.length===6?symbols.map(x=>Math.max(1,Math.round(Number(x.weight)||1))):[44,26,16,9,4,1];
     const scale=clamp(Number(user.scale)||100,5,100)/100;
     const weights=baseWeights.map((w,i)=>Math.max(1,Math.round(w*(1+(1-scale)*(5-i)*1.5))));
-    const result=[0,1,2,3].map(()=>randomChoice(weights));
-    const played=await sql`SELECT public.rg_play_slot(
+    const result=[0,1,2].map(()=>randomChoice(weights));
+    const played=await sql`SELECT public.rg_play_slot_3(
       ${user.id}::uuid,${key}::uuid,${stake},
-      ARRAY[${result[0]},${result[1]},${result[2]},${result[3]}]::int[]
+      ARRAY[${result[0]},${result[1]},${result[2]}]::int[]
     ) AS result`;
     const data=played[0].result;
     const indices=await sql`SELECT result_indices FROM public.rg_rounds
       WHERE user_id=${user.id} AND idempotency_key=${key}::uuid LIMIT 1`;
     return send(res,200,{balance:Number(data.balance),payout:Number(data.payout),
-      outcome:{symbols:indices[0]?.result_indices||result,pattern:data.pattern,multiplier:Number(data.multiplier)}});
+      outcome:{symbols:(indices[0]?.result_indices||result).slice(0,3),pattern:data.pattern,multiplier:Number(data.multiplier)}});
   }
   const rtp=await gameRtp(sql,gameId);
   const scale=clamp(Number(user.scale)||100,5,100)/100;
