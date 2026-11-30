@@ -891,17 +891,17 @@ $("withdrawSubmit").onclick=async()=>{
   const amount=parseFloat(nd($("withdrawAmount").value));
   const msg=$("withdrawMessage"),button=$("withdrawSubmit");
   const bad=t=>{msg.textContent=t;msg.style.color="var(--er)";};
-  if(!/^\\d{6,20}$/.test(phone))return bad("اكتب رقم هاتف وهميًا من 6 إلى 20 رقمًا.");
+  if(!/^[0-9]{6,20}$/.test(phone))return bad("اكتب رقم هاتف وهميًا من 6 إلى 20 رقمًا.");
   if(!(Number.isFinite(amount)&&amount>0))return bad("اكتب مبلغًا صحيحًا أكبر من صفر.");
   if(amount>Number(U?.balance||0))return bad("المبلغ أكبر من الرصيد الوهمي المتاح.");
-  button.disabled=true;msg.textContent="جارٍ تنفيذ السحب الوهمي...";msg.style.color="";
+  button.disabled=true;msg.textContent="جارٍ إرسال طلب السحب للمراجعة...";msg.style.color="";
   try{
-    const out=await apiCall("virtual_withdrawal",{amount:r2(amount),phoneNumber:phone,idempotencyKey:crypto.randomUUID()});
+    const out=await apiCall("virtual_withdrawal_request",{amount:r2(amount),phoneNumber:phone,idempotencyKey:crypto.randomUUID()});
     U.balance=Number(out.balance);
     await refreshMe(false);
     render();updateWithdrawBalance();
     msg.style.color="var(--ok)";
-    msg.textContent="✅ تم تنفيذ السحب الوهمي بنجاح. تم خصم "+f(amount)+" من رصيدك الوهمي.\\nالرصيد المتبقي: "+f(U.balance);
+    msg.textContent="✅ تم تسجيل طلب السحب وهو الآن قيد مراجعة المشرف. تم حجز "+f(amount)+" من الرصيد الافتراضي لحين الموافقة أو الرفض.\\nالرصيد المتاح: "+f(U.balance);
     $("withdrawPhone").value="";$("withdrawAmount").value="";
   }catch(e){bad(e.message||"تعذر تنفيذ السحب الوهمي.");}
   finally{button.disabled=false;}
