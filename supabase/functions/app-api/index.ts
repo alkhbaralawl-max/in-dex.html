@@ -127,21 +127,6 @@ function pickWeighted(weights:number[]) {
   for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i;}
   return weights.length-1;
 }
-
-const PLINKO_WEIGHTS=[1,8,28,56,70,56,28,8,1];
-const PLINKO_RAW=[0,.1,.2,.5,1,2,5,12,30];
-function plinkoScale(rtp:number,cap:number) {
-  const target=rtp/100;
-  const expected=(scale:number)=>PLINKO_WEIGHTS.reduce((sum,weight,i)=>
-    sum+(weight/256)*Math.min(PLINKO_RAW[i]*scale,cap),0);
-  let lo=0,hi=1;
-  for(let i=0;i<64;i++){
-    const mid=(lo+hi)/2;
-    if(expected(mid)<target)lo=mid;else hi=mid;
-  }
-  return (lo+hi)/2;
-}
-
 function rtpOf(game:Obj,defaults:Record<string,number>) {
   const n=Number(game?.rtp);
   const fallback=defaults[game?.engine]??93;
@@ -151,7 +136,12 @@ function rtpOf(game:Obj,defaults:Record<string,number>) {
 const ENGINE_RTP:Record<string,number>={slot:93,apple:94,wheel:94.5,plinko:93};
 const ENGINE_CAP:Record<string,number>={slot:20,apple:8,wheel:8,plinko:20};
 function gameConfig(config:Obj,id:string) {
-  const defaults:Record<string,Obj>={wwg:{id:"wwg",engine:"slot",rtp:93},apple:{id:"apple",engine:"apple",rtp:94},wheel:{id:"wheel",engine:"wheel",rtp:94.5},plinko:{id:"plinko",engine:"plinko",rtp:93}};
+  const defaults:Record<string,Obj>={
+    wwg:{id:"wwg",engine:"slot",rtp:93},
+    apple:{id:"apple",engine:"apple",rtp:94},
+    wheel:{id:"wheel",engine:"wheel",rtp:94.5},
+    plinko:{id:"plinko",engine:"plinko",rtp:93}
+  };
   const base=defaults[id];
   if(!base) throw new HttpError(400,"unknown_game");
   const configured=config?.games?.[id]||{};
@@ -287,15 +277,18 @@ function wheelValues(rtp:number,cap:number) {
   }
   return sectors.map(x=>Math.min(x*hi,cap));
 }
-function plinkoValues(rtp:number,cap:number) {
-  const raw=[16,5,2,1.1,.4,1.1,2,5,16],weights=[1,8,28,56,70,56,28,8,1];
-  let lo=0,hi=100;
-  for(let n=0;n<60;n++){
+const PLINKO_WEIGHTS=[1,8,28,56,70,56,28,8,1];
+const PLINKO_RAW=[0,.1,.2,.5,1,2,5,12,30];
+function plinkoScale(rtp:number,cap:number) {
+  const target=rtp/100;
+  const expected=(scale:number)=>PLINKO_WEIGHTS.reduce((sum,weight,i)=>
+    sum+(weight/256)*Math.min(PLINKO_RAW[i]*scale,cap),0);
+  let lo=0,hi=1;
+  for(let i=0;i<64;i++){
     const mid=(lo+hi)/2;
-    const expected=weights.reduce((sum,w,i)=>sum+w*Math.min(raw[i]*mid,cap)/256,0);
-    if(expected<rtp/100)lo=mid;else hi=mid;
+    if(expected(mid)<target)lo=mid;else hi=mid;
   }
-  return raw.map(x=>Math.min(x*hi,cap));
+  return (lo+hi)/2;
 }
 async function loadMatch(db:Client,id:string) {
   const {data,error}=await db.from("matches").select("id,payload,status,kickoff_at").eq("id",id).maybeSingle();
@@ -506,7 +499,10 @@ async function main(req:Request) {
       "admin_create_account","admin_update_account","admin_set_sports_enabled","virtual_withdrawal","virtual_withdrawal_request","admin_withdrawal_review","profile_update","admin_set_scale","admin_set_game_caps","admin_reset_stats","admin_delete_account","admin_match_delete","sports_feed_sync"
     ]);
     const {session,user}=await authenticate(db,req,writes.has(action));
-    if(action.startsWith("sports_")) throw new HttpError(410,"sports_feature_removed");
+    if(action.startsWith("sports_")||action.startsWith("admin_match_")||action==="admin_market_settle"||action==="admin_set_sports_enabled")
+      throw new HttpError(410,"sports_feature_removed");
+    if(action==="admin_set_scale"||action==="admin_set_game_caps")
+      throw new HttpError(410,"per_player_odds_controls_removed");
     if(action==="sports_feed_sync") {
       requireAdmin(user);
       const config=await appConfig(db);
@@ -609,12 +605,10 @@ async function main(req:Request) {
         const values=wheelValues(rtp,cap),index=secureInt(values.length),multiplier=values[index];
         payout=money(stake*multiplier);outcome={index,multiplier};
       } else if(game.engine==="plinko") {
-        const ticket=secureInt(256);
-        let cursor=0,bucket=PLINKO_WEIGHTS.length-1;
-        for(let i=0;i<PLINKO_WEIGHTS.length;i++){cursor+=PLINKO_WEIGHTS[i];if(ticket<cursor){bucket=i;break;}}
-        const scale=plinkoScale(rtp,cap);
-        const multiplier=Math.min(PLINKO_RAW[bucket]*scale,cap);
-        payout=money(stake*multiplier);outcome={bucket,multiplier,rows:8};
+        const bucket=pickWeighted(PLINKO_WEIGHTS);
+        const multiplier=Math.min(PLINKO_RAW[bucket]*plinkoScale(rtp,cap),cap);
+        payout=money(stake*multiplier);
+        outcome={bucket,multiplier,rows:8};
       } else if(game.engine==="dice") {
         const pick=String(body.pick||"");
         if(!["low","seven","high"].includes(pick)) throw new HttpError(400,"invalid_dice_pick");
@@ -646,9 +640,6 @@ async function main(req:Request) {
       let state:Obj={};
       if(game.engine==="apple") {
         state={level:0,picks:[],safeN:4,rtp,maxMultiplier,hazards:Array.from({length:5},()=>[secureInt(5)])};
-      } else if(game.engine==="crash"||game.engine==="rocket") {
-        const cp=genCrashPoint(rtp,maxMultiplier);
-        state={cp,t0:Date.now(),auto:Number(body.auto)>=1.01&&Number(body.auto)<maxMultiplier?Number(body.auto):0,rtp,maxMultiplier};
       } else throw new HttpError(400,"not_an_active_game");
       const {data,error}=await db.rpc("start_active_virtual_game",{
         p_user_id:user.id,p_game_id:gameId,p_stake:stake,p_state:state,p_idempotency_key:key
@@ -915,7 +906,7 @@ async function main(req:Request) {
       const username=String(body.username||"").trim().toLowerCase();
       const password=String(body.password||"");
       if(!/^[a-z0-9_]{3,20}$/.test(username)) throw new HttpError(400,"invalid_username");
-      if(password.length<10||password.length>128||password.toLowerCase()===username) throw new HttpError(400,"password_policy");
+      if(password.length<6||password.length>128||password.toLowerCase()===username) throw new HttpError(400,"password_policy");
       let balance:number;
       if(body.initialBalance===null||body.initialBalance===undefined||String(body.initialBalance).trim()==="") {
         const {data:s,error}=await db.from("app_settings").select("initial_virtual_balance,new_accounts_start_at_zero").eq("singleton",true).single();
