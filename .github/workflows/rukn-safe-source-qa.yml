@@ -19,7 +19,7 @@ jobs:
       - name: Parse browser JavaScript and server TypeScript
         run: |
           node --check app.js
-          npx --yes esbuild supabase/functions/app-api/index.ts --format=esm --platform=neutral --external:npm:* --outfile=/tmp/app-api.js
+          npx --yes esbuild supabase/functions/app-api/index.ts --bundle --packages=external --format=esm --platform=neutral --outfile=/tmp/app-api.js
       - name: Validate SQL migration syntax
         run: |
           python -m pip install --disable-pip-version-check pglast
