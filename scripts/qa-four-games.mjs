@@ -13,38 +13,35 @@ const api = fs.readFileSync("supabase/functions/app-api/index.ts", "utf8");
 const migration = fs.readFileSync("supabase/migrations/202611300001_manual_virtual_withdrawal_requests.sql", "utf8");
 
 function checkInlineScripts(file, source) {
-  const scripts = [...source.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter((match) => !/\\bsrc\\s*=/.test(match[1]))
+  const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((match) => !/\bsrc\s*=/.test(match[1]))
     .map((match) => match[2])
     .filter((code) => code.trim());
-  assert.ok(scripts.length > 0, `No inline JavaScript found in ${file}`);
+  assert.ok(scripts.length > 0, "No inline JavaScript found in " + file);
   scripts.forEach((code, index) => {
     const result = spawnSync(process.execPath, ["--check", "--input-type=commonjs"], { input: code, encoding: "utf8" });
-    assert.equal(result.status, 0, `${file} inline script ${index + 1} syntax error:\\n${result.stderr || result.stdout}`);
+    assert.equal(result.status, 0, file + " inline script " + (index + 1) + " syntax error:\n" + (result.stderr || result.stdout));
   });
 }
 
-const publicGames = ["wwg", "apple", "wheel", "plinko"];
-assert.match(app, /const allowed=new Set\\(\\["wwg","apple","wheel","plinko"\\]\\)/);
-assert.match(api, /const allowed:Record<string,string>=\\{wwg:"slot",apple:"apple",wheel:"wheel",plinko:"plinko"\\}/);
-assert.match(api, /const ENGINE_RTP:Record<string,number>=\\{slot:93,apple:94,wheel:94\\.5,plinko:93\\}/);
-assert.match(api, /outcome=\\{bucket,multiplier,rows:8\\}/);
+assert.ok(app.includes('const allowed=new Set(["wwg","apple","wheel","plinko"])'));
+assert.ok(api.includes('const allowed:Record<string,string>={wwg:"slot",apple:"apple",wheel:"wheel",plinko:"plinko"}'));
+assert.ok(api.includes('const ENGINE_RTP:Record<string,number>={slot:93,apple:94,wheel:94.5,plinko:93}'));
+assert.ok(api.includes("outcome={bucket,multiplier,rows:8}"));
 assert.ok(app.includes('apiCall("virtual_withdrawal_request"'));
 assert.ok(!app.includes('apiCall("virtual_withdrawal",'));
 assert.ok(api.includes('throw new HttpError(410,"legacy_immediate_withdrawal_disabled")'));
-assert.ok(admin.includes('admin_withdrawal_requests'));
-assert.ok(admin.includes('admin_withdrawal_review'));
-assert.ok(admin.includes('password.length<10'));
+assert.ok(admin.includes("admin_withdrawal_requests"));
+assert.ok(admin.includes("admin_withdrawal_review"));
+assert.ok(admin.includes("password.length<10"));
 assert.ok(!admin.includes("admin_set_scale"));
 assert.ok(!admin.includes("qoeefydvmkdigixsbpuy"));
 assert.ok(html.includes("Wild West Gold") && html.includes("Apple Of Fortune") && html.includes("Spin and Win") && html.includes("Plinko"));
 assert.ok(html.includes("--b:#1677D2"));
 assert.ok(!html.includes("rukn-royal-theme-overrides"));
 
-for (const file of ["app.js"]) {
-  const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
-  assert.equal(result.status, 0, `${file} syntax error:\\n${result.stderr || result.stdout}`);
-}
+const publicSyntax = spawnSync(process.execPath, ["--check", "app.js"], { encoding: "utf8" });
+assert.equal(publicSyntax.status, 0, "app.js syntax error:\n" + (publicSyntax.stderr || publicSyntax.stdout));
 checkInlineScripts("index.html", html);
 checkInlineScripts("admin/index.html", admin);
 
@@ -52,7 +49,7 @@ assert.ok(migration.includes("create table if not exists public.virtual_withdraw
 assert.ok(migration.includes("create_virtual_withdrawal_request"));
 assert.ok(migration.includes("admin_review_virtual_withdrawal_request"));
 assert.ok(migration.includes("virtual_withdrawal_refund"));
-assert.ok(migration.includes("for update"));
+assert.ok(migration.toLowerCase().includes("for update"));
 assert.ok(migration.includes("revoke all on table public.virtual_withdrawal_requests from public, anon, authenticated"));
 
 const bet = 100;
@@ -131,8 +128,8 @@ const theoretical = {
     sum + (weight / 256) * Math.min(plinkoRaw[i] * scalePlinko, 20), 0) * 100,
 };
 for (const [name, value] of Object.entries(theoretical)) {
-  assert.ok(Math.abs(value - ({ "Wild West Gold":93, "Apple Of Fortune":94, "Spin and Win":94.5, "Plinko":93 })[name]) < .0002,
-    `${name} theoretical RTP mismatch: ${value}`);
+  const target = {"Wild West Gold":93, "Apple Of Fortune":94, "Spin and Win":94.5, "Plinko":93}[name];
+  assert.ok(Math.abs(value - target) < .0002, name + " theoretical RTP mismatch: " + value);
 }
 
 function runGame(name, count, random) {
@@ -184,5 +181,5 @@ for (const size of sizes) {
 }
 const largest = output.batches.at(-1);
 for (const [name, row] of Object.entries(largest.games))
-  assert.ok(Math.abs(row.rtp - theoretical[name]) < 2.0, `${name} 1m simulation outside tolerance: ${row.rtp}`);
+  assert.ok(Math.abs(row.rtp - theoretical[name]) < 2.0, name + " 1m simulation outside tolerance: " + row.rtp);
 console.log(JSON.stringify(output, null, 2));
