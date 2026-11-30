@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة المشرف</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
+[hidden]{display:none!important}
+body{margin:0;background:#0f1a2a;color:#e8eef5;padding:12px 12px 84px;display:flex;justify-content:center}
+.w{width:100%;max-width:600px}.card{background:#172a40;border-radius:14px;padding:12px;margin-bottom:10px}
+input,button,textarea,select{font-size:16px;padding:10px;border-radius:10px;border:1px solid #35506e}
+input[type=text],input[type=password],input[type=number],textarea,select{width:100%;margin-bottom:8px;background:#fff;color:#000}
+textarea{min-height:80px}button{border:0;background:#20A464;color:#fff;font-weight:bold;cursor:pointer;margin:2px}
+button.r{background:#E5484D}button.b{background:#245A91}button.y{background:#d49a10}button.on{background:#20A464}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.stat{background:#1f3a58;border-radius:12px;padding:10px;text-align:center;font-size:12px}.stat b{display:block;font-size:17px;color:#FFC83D;margin-top:2px}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#08111c;border-top:1px solid #35506e;z-index:5;overflow-x:auto}
+.nav button{flex:1 0 auto;min-width:58px;background:none;color:#9fb3c8;font-size:10.5px;padding:8px 2px;border-radius:0;margin:0}
+.nav button.on{color:#FFC83D;background:#12223a}.nav button span{display:block;font-size:18px}
+.found{background:#14532d;color:#d1fae5;border-radius:10px;padding:8px;text-align:center;margin-bottom:8px;font-weight:bold}
+.nf{background:#7f1d1d;color:#fee2e2;border-radius:10px;padding:10px;text-align:center}
+.idbig{font-size:22px;font-weight:bold;color:#FFC83D;text-align:center;letter-spacing:2px;margin:6px 0}
+.balbig{font-size:26px;font-weight:bold;color:#7CFC00;text-align:center;background:#0b1623;border-radius:12px;padding:12px;margin:8px 0}
+.net{border-radius:10px;padding:6px;text-align:center;font-weight:bold;margin:4px 0}.net.up{background:#14532d;color:#d1fae5}.net.dn{background:#7f1d1d;color:#fee2e2}.net.eq{background:#35506e;color:#ddd}
+.line{font-size:13px;line-height:2;border-bottom:1px solid #35506e}
+.acc{border:1px solid #35506e;border-radius:12px;padding:10px;margin-bottom:8px;font-size:13px;line-height:1.9}
+.ctrl{background:#0f1f33;border-radius:10px;padding:8px;margin-top:6px}.sec{font-weight:bold;color:#FFC83D;margin:10px 0 6px}
+.hint{font-size:14px;color:#FFC83D;line-height:1.8;margin:8px 0;white-space:pre-line;font-weight:bold}.hint.gray{color:#9fb3c8;font-size:12px;font-weight:normal}
+label{display:block;font-size:13px;margin:8px 0 3px}.cl{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.cl input{width:60px;height:38px;padding:2px}
+.chips{display:flex;gap:6px;margin-bottom:8px}.chips button{flex:1;font-size:12px}.two{display:flex;gap:8px}.two button{flex:1;padding:14px;font-size:16px}
+.gcard{border:1px solid #35506e;border-radius:12px;padding:10px;margin-bottom:10px}
+.payimg{max-width:100%;border-radius:10px;margin:8px 0}
+.bub{max-width:78%;padding:9px 12px;border-radius:14px;margin-bottom:8px;font-size:14px;line-height:1.6;white-space:pre-wrap}
+.bub.me{background:#245A91;color:#fff;margin-right:auto;border-bottom-left-radius:4px}.bub.them{background:#1f3a58;margin-left:auto;border-bottom-right-radius:4px}.bub small{display:block;font-size:10px;opacity:.7;margin-top:3px}
+.chatbox{max-height:320px;overflow-y:auto;padding:4px;margin-bottom:8px}.chatin{display:flex;gap:8px}.chatin input{flex:1;margin:0}
+#fatal{background:#b00;color:#fff;padding:10px;border-radius:8px;margin-bottom:8px;font-size:13px;direction:ltr;text-align:left}
+/* محرر مباريات اليوم */
+.match-editor{border:1px solid #45617e;background:#102138;border-radius:14px;padding:11px;margin:10px 0}
+.teams-editor{display:grid;grid-template-columns:1fr 1fr;gap:10px;direction:rtl}
+.team-editor{min-width:0;background:#0b192b;border:1px solid #35506e;border-radius:12px;padding:9px}
+.team-editor h4{margin:2px 0 9px;color:#ffd36e;text-align:center;font-size:14px}
+.logo-preview{width:74px;height:74px;border-radius:50%;object-fit:contain;background:#fff;border:2px solid #55728f;padding:5px;display:block;margin:4px auto 9px}
+.team-editor input{font-size:14px;padding:9px}
+.market-editor{background:#0b192b;border:1px solid #35506e;border-radius:12px;padding:10px;margin:9px 0}
+.market-editor-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#ffd36e;font-weight:bold;margin-bottom:8px}
+.option-row{display:grid;grid-template-columns:minmax(0,1fr) 86px 36px;gap:5px;align-items:center;margin:7px 0}
+.option-row input{margin:0;min-width:0;font-size:13px;padding:8px}
+.option-row button{margin:0;padding:8px 6px}
+.match-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.match-actions button{flex:1;min-width:110px}
+.result-select{border:1px solid #35506e;border-radius:10px;padding:9px;background:#fff;color:#111;width:100%;margin:7px 0}
+.match-preview-line{font-size:12px;color:#aac0d6;margin:6px 0;text-align:center}
+@media(max-width:390px){.teams-editor{gap:6px}.team-editor{padding:6px}.team-editor input{font-size:12px;padding:8px}.logo-preview{width:62px;height:62px}.option-row{grid-template-columns:minmax(0,1fr) 75px 32px}}
+</style></head>
+<body><div class="w">
+<div id="fatal" hidden></div>
+<div id="login" class="card"><b>🔐 لوحة المشرف</b><br><br>
+  <input type="password" id="pin" placeholder="كلمة مرور المشرف">
+  <button id="go" style="width:100%">دخول</button>
+  <div id="err" style="color:#ff8a8f;margin-top:6px"></div><div class="hint gray">الدخول محمي من السيرفر. لا توجد أي كلمة مرور إدارية محفوظة داخل هذه الصفحة.</div>
+</div>
+<div id="panel" hidden>
+  <div id="p1"></div>
+  <div id="p2" hidden><div class="card"><b>💰 شحن وسحب بالرقم (ID)</b>
+    <input type="text" id="cid" inputmode="numeric" maxlength="12" placeholder="اكتب رقم الحساب (9 أرقام)" style="margin-top:8px">
+    <div id="cidmsg" class="hint gray"></div></div><div id="accbox"></div></div>
+  <div id="p3" hidden>
+    <div class="card"><div class="sec">➕ إنشاء حساب جديد</div>
+      <input type="text" id="nn" placeholder="اسم المستخدم (إنجليزي/أرقام)">
+      <input type="password" id="np" autocomplete="new-password" placeholder="كلمة المرور (10 أحرف على الأقل)">
+      <input type="number" id="nb" min="0" step="0.01" inputmode="decimal" placeholder="الرصيد الابتدائي (فاضي = الافتراضي)">
+      <button id="mk" style="width:100%">إنشاء</button><div id="mkmsg" class="hint"></div></div>
+    <div class="card"><input type="text" id="q" placeholder="ابحث بالرقم أو الاسم">
+      <div class="chips" id="flt"><button data-f="all" class="on">الكل</button><button data-f="win" class="b">🟢 الرابحين</button><button data-f="lose" class="b">🔴 الخاسرين</button></div>
+      <div id="fsum" class="hint gray"></div><div id="list"></div></div>
+  </div>
+  <div id="p4" hidden><div id="gf"></div></div>
+  <div id="p5" hidden><div id="paylog"></div></div>
+  <div id="p7" hidden><div id="chatlist"></div><div id="chatthread" hidden></div></div>
+  <div id="p6" hidden><div class="card"><div class="sec">⋯ المزيد</div>
+    <button class="b" style="width:100%;padding:14px" data-s="ppg">📄 الصفحات والأقسام</button>
+    <button class="b" style="width:100%;padding:14px" data-s="ptt">💬 كل النصوص</button>
+    <button class="b" style="width:100%;padding:14px" data-s="pss">⚙️ الإعدادات والألوان</button>
+    <button class="b" style="width:100%;padding:14px" data-s="ptx">📜 سجل العمليات</button></div></div>
+  <div id="ppg" hidden><button class="b" data-back>→ رجوع</button><div id="pgf"></div></div>
+  <div id="ptt" hidden><button class="b" data-back>→ رجوع</button><div class="card" id="f5"></div></div>
+  <div id="pss" hidden><button class="b" data-back>→ رجوع</button><div class="card" id="f6"></div></div>
+  <div id="ptx" hidden><button class="b" data-back>→ رجوع</button><div class="card"><b>📜 سجل الشحن والسحب</b><div id="txlist" style="margin-top:8px"></div></div></div>
+  <div class="nav">
+    <button data-p="p1" class="on"><span>🏠</span>الرئيسية</button><button data-p="p2"><span>💰</span>شحن/سحب</button>
+    <button data-p="p3"><span>👥</span>الحسابات</button><button data-p="p4"><span>🎮</span>الألعاب</button>
+    <button data-p="p5"><span>💳</span>الدفع</button><button data-p="p7"><span>💬</span>الدردشة</button><button data-p="p6"><span>⋯</span>المزيد</button>
+  </div>
+</div></div>
+<script src="/admin.js" defer></script></body></html>

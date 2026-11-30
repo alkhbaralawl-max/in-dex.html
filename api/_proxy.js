@@ -3,7 +3,10 @@ const ALLOWED_ORIGINS = new Set([
   "https://rukn-algharb-main.vercel.app",
   "https://rukn-algharb-main-alkhbaralawl-4273.vercel.app",
   "https://rukn-algharb-main-live.vercel.app",
-  "https://rukn-algharb-main-live-alkhbaralawl-4273.vercel.app"
+  "https://rukn-algharb-main-live-alkhbaralawl-4273.vercel.app",
+  "https://rukn-algharb-admin.vercel.app",
+  "https://rukn-algharb-control-private.vercel.app",
+  "https://rukn-algharb-admin-alkhbaralawl-4273.vercel.app"
 ]);
 const PUBLIC_KEY = "sb_publishable_If3JGOuGTIlZf4yMSHKXhA_cVT6F3HQ";
 
