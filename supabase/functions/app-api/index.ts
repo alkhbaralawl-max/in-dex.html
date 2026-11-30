@@ -506,6 +506,7 @@ async function main(req:Request) {
       "admin_create_account","admin_update_account","admin_set_sports_enabled","virtual_withdrawal","virtual_withdrawal_request","admin_withdrawal_review","profile_update","admin_set_scale","admin_set_game_caps","admin_reset_stats","admin_delete_account","admin_match_delete","sports_feed_sync"
     ]);
     const {session,user}=await authenticate(db,req,writes.has(action));
+    if(action.startsWith("sports_")) throw new HttpError(410,"sports_feature_removed");
     if(action==="sports_feed_sync") {
       requireAdmin(user);
       const config=await appConfig(db);
@@ -514,7 +515,7 @@ async function main(req:Request) {
       return response(result);
     }
     if(action==="me") {
-      const config=await appConfig(db),sportsEnabled=config?.settings?.sportsEnabled!==false;
+      const config=await appConfig(db),sportsEnabled=false;
       const [wallet,hist,active,bets,chains]=await Promise.all([
         walletFor(db,user.id),
         db.from("game_rounds").select("game_id,stake,payout,outcome,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30),
