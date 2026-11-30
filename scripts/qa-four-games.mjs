@@ -39,7 +39,7 @@ assert.ok(api.includes("const config=await appConfig(db),sportsEnabled=false;"))
 assert.ok(app.includes('apiCall("virtual_withdrawal_request"'));
 assert.ok(!app.includes('apiCall("virtual_withdrawal",'));
 assert.ok(api.includes('throw new HttpError(410,"legacy_immediate_withdrawal_disabled")'));
-assert.ok(admin.includes("admin_withdrawal_requests")&&admin.includes("admin_withdrawal_review"));
+assert.ok(adminJs.includes("admin_withdrawal_requests")&&adminJs.includes("admin_withdrawal_review"));
 assert.ok(admin.includes("if(p.length<10)"));
 assert.ok(api.includes("if(password.length<10||password.length>128"));
 assert.ok(!admin.includes("admin_set_scale")&&!admin.includes("qoeefydvmkdigixsbpuy"));
