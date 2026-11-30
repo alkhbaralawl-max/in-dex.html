@@ -906,7 +906,7 @@ async function main(req:Request) {
       const username=String(body.username||"").trim().toLowerCase();
       const password=String(body.password||"");
       if(!/^[a-z0-9_]{3,20}$/.test(username)) throw new HttpError(400,"invalid_username");
-      if(password.length<6||password.length>128||password.toLowerCase()===username) throw new HttpError(400,"password_policy");
+      if(password.length<10||password.length>128||password.toLowerCase()===username) throw new HttpError(400,"password_policy");
       let balance:number;
       if(body.initialBalance===null||body.initialBalance===undefined||String(body.initialBalance).trim()==="") {
         const {data:s,error}=await db.from("app_settings").select("initial_virtual_balance,new_accounts_start_at_zero").eq("singleton",true).single();
@@ -940,7 +940,7 @@ async function main(req:Request) {
       const legacyId=String(original.legacy_user_id||original.customer_data?.id||"").trim();
       if(!/^\\d{9}$/.test(legacyId)) throw new HttpError(400,"account_id_unavailable");
       const pw=String(body.password||"");
-      if(pw&&(pw.length<6||pw.length>128)) throw new HttpError(400,"password_policy");
+      if(pw&&(pw.length<10||pw.length>128)) throw new HttpError(400,"password_policy");
       const values={
         balance:money(cleanNumber(wallet.balance,0,1000000000000)),
         registration_bonus:money(cleanNumber(wallet.registration_bonus,0,1000000000000)),
