@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 const app=fs.readFileSync("app.js","utf8");
 const html=fs.readFileSync("index.html","utf8");
 const admin=fs.readFileSync("admin/index.html","utf8");
+const adminJs=fs.readFileSync("admin.js","utf8");
 const api=fs.readFileSync("supabase/functions/app-api/index.ts","utf8");
 const migration=fs.readFileSync("supabase/migrations/202611300001_manual_virtual_withdrawal_requests.sql","utf8");
 
@@ -20,6 +21,8 @@ function checkInline(file,source){
   scripts.forEach((code,i)=>check(code,file+" inline script "+(i+1)));
 }
 check(app,"app.js");
+check(adminJs,"admin.js");
+assert.ok(admin.includes('src="/admin.js"'));
 checkInline("index.html",html);
 checkInline("admin/index.html",admin);
 
