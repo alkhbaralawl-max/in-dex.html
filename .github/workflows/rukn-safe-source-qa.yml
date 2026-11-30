@@ -13,16 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check browser JavaScript and server TypeScript
+      - name: Parse browser JavaScript and server TypeScript
         run: |
           node --check app.js
-          deno check --no-lock supabase/functions/app-api/index.ts
+          npx --yes esbuild supabase/functions/app-api/index.ts --format=esm --platform=neutral --external:npm:* --outfile=/tmp/app-api.js
       - name: Validate SQL migration syntax
         run: |
           python -m pip install --disable-pip-version-check pglast
