@@ -145,7 +145,7 @@ const DEFCOL={b:"#1677D2",bd:"#0B1E3A",b2:"#245A91",bg:"#F3F6FA",ok:"#20A464",er
 const DEFS={initial:100000,newZero:false,registration:true,minBet:1,maxBet:0,defBet:1000};
 const EF=[["id","الرقم (9 أرقام)"],["balance","الرصيد"],["rounds","عدد الجولات"],["wins","مرات الكسب"],["losses","مرات الخسارة"],["wagered","إجمالي الرهانات"],["returned","إجمالي العائد"],["regBonus","رصيد التسجيل"]];
 
-let C={texts:{},colors:{},settings:{},games:{},pages:{},matches:{}},ALL={},TX=[],PL=[],curId="",editOpen=false,amtVal="",AM="",page="p1",built=false,started=false,FILT="all";
+let C={texts:{},colors:{},settings:{},games:{},pages:{},matches:{}},ALL={},TX=[],PL=[],WREQ=[],curId="",editOpen=false,amtVal="",AM="",page="p1",built=false,started=false,FILT="all";
 const OPENC={};let chatRooms={},curChat=null,chatPoll=null,settlementSweepStarted=false,settlementSweepBusy=false;
 function merge(c){
   c=c||{};
@@ -162,9 +162,10 @@ async function saveConfig(section,value){if(section==="games"){const allow=new S
 function displayError(err){return err&&err.message?err.message:"تعذر تنفيذ العملية.";}
 function drawAll(){dash();accounts();txRender();payRender();chatListRender();if(!built){built=true;gamesForm();pagesForm();textsForm();settingsForm();}else{if(page==="p4")gamesForm();if(page==="ppg")pagesForm();}}
 async function refreshAll(){
-  const [a,c,t,p,h]=await Promise.all([
+  const [a,c,t,p,w,h]=await Promise.all([
     apiCall("admin_accounts",{},false),apiCall("admin_config_get",{},false),
-    apiCall("admin_ledger",{},false),apiCall("admin_credit_requests",{},false),apiCall("admin_chat_rooms",{},false)
+    apiCall("admin_ledger",{},false),apiCall("admin_credit_requests",{},false),
+    apiCall("admin_withdrawal_requests",{},false),apiCall("admin_chat_rooms",{},false)
   ]);
   ALL={};(a.accounts||[]).filter(x=>x.role==="player").forEach(x=>{
     const d=x.customer||{},id=String(x.legacyUserId||d.id||"");
@@ -178,6 +179,7 @@ async function refreshAll(){
   merge(c);
   TX=(t.ledger||[]).map(x=>({t:x.created_at,id:x.legacyUserId||"",name:x.username||"—",type:x.event_type,amt:Math.abs(Number(x.amount_delta)||0),after:Number(x.balance_after)||0,delta:Number(x.amount_delta)||0}));
   PL=(p.requests||[]).map(x=>({_key:x.id,userId:x.user_id,id:x.legacyUserId||"—",name:x.username||"—",amt:Number(x.requested_amount)||0,status:x.status,t:x.created_at,note:x.note||""}));
+  WREQ=(w.requests||[]).map(x=>({_key:x.id,userId:x.user_id,id:x.legacyUserId||"—",name:x.username||"—",amt:Number(x.amount)||0,phoneLast4:x.phone_last4,status:x.status,t:x.created_at,reviewedAt:x.reviewed_at}));
   chatRooms={};(h.rooms||[]).forEach(r=>{const key=String(r.legacyUserId||r.userId);const last=(r.messages||[]).slice(-1)[0];chatRooms[key]={userId:r.userId,legacyUserId:r.legacyUserId,username:r.username,messages:r.messages||[],last:last?new Date(last.created_at).getTime():0,lastMsg:last?.message||"",unread:last?.sender_role==="player"};});
   drawAll();
 }
@@ -185,8 +187,8 @@ function dash(){
   const box=$("p1");box.innerHTML="";const list=Object.values(ALL);let W=0,R=0,B=0,op=0,cl=0,ch=0,wd=0,up=0,dn=0;
   list.forEach(u=>{W+=u.wagered||0;R+=u.returned||0;B+=u.balance||0;u.closed?cl++:op++;const n=netOf(u);if(n>0)up++;else if(n<0)dn++;});
   TX.forEach(x=>{if(String(x.type).includes("credit")||String(x.type).includes("grant"))ch+=x.amt;else if(x.delta<0)wd+=x.amt;else if(x.delta>0)ch+=x.amt;});
-  const pend=PL.filter(x=>x.status==="pending").length,p=W-R,g=el("div","grid2");
-  [["الحسابات",list.length],["مفتوحة / مغلقة",op+" / "+cl],["🟢 رابحين",up],["🔴 خاسرين",dn],["إجمالي الرهانات",f(W)],["إجمالي العائد",f(R)],["صافي الفرق الافتراضي",f(p)],["مجموع الأرصدة الافتراضية",f(B)],["تغييرات الرصيد (+)",f(ch)],["تخفيضات الرصيد (-)",f(wd)],["⏳ طلبات الرصيد المعلقة",pend]].forEach(([a,b])=>{const s=el("div","stat",a);s.appendChild(el("b","",String(b)));g.appendChild(s);});box.appendChild(g);
+  const pend=PL.filter(x=>x.status==="pending").length,wpend=WREQ.filter(x=>x.status==="pending").length,p=W-R,g=el("div","grid2");
+  [["الحسابات",list.length],["مفتوحة / مغلقة",op+" / "+cl],["🟢 رابحين",up],["🔴 خاسرين",dn],["إجمالي الرهانات",f(W)],["إجمالي العائد",f(R)],["صافي الفرق الافتراضي",f(p)],["مجموع الأرصدة الافتراضية",f(B)],["تغييرات الرصيد (+)",f(ch)],["تخفيضات الرصيد (-)",f(wd)],["⏳ طلبات الرصيد المعلقة",pend],["⏳ طلبات السحب المعلقة",wpend]].forEach(([a,b])=>{const s=el("div","stat",a);s.appendChild(el("b","",String(b)));g.appendChild(s);});box.appendChild(g);
   if(pend>0){const w=el("div","card");btn(w,"⏳ عندك "+pend+" طلب رصيد افتراضي ينتظر المراجعة — اضغط هنا","y",()=>go("p5")).style.width="100%";box.appendChild(w);}
   const c=el("div","card");c.appendChild(el("div","sec","أكثر الحسابات خسارة"));const top=Object.entries(ALL).map(([n,u])=>[n,u,-netOf(u)]).sort((a,b)=>b[2]-a[2]).slice(0,5);
   if(!top.length)c.appendChild(el("div","hint gray","لا توجد حسابات بعد."));top.forEach(([n,u,l])=>c.appendChild(el("div","line",n+" ("+(u.id||"—")+") — خسارة صافية: "+f(Math.max(0,l))+" | خسر "+(u.losses||0)+" مرة")));box.appendChild(c);
@@ -457,11 +459,43 @@ async function payAct(key,approve){
   if(!confirm(approve?"الموافقة ستضيف رصيدًا افتراضيًا فقط. هل تريد المتابعة؟":"هل تريد رفض طلب الرصيد الافتراضي؟"))return;
   try{await apiCall("admin_credit_review",{requestId:x._key,approve:!!approve});await refreshAll();}catch(e){alert(displayError(e));}
 }
+async function withdrawalAct(key,approve){
+  const x=WREQ.find(p=>p._key===key);if(!x)return;
+  const prompt=approve
+    ?"تأكيد مراجعة الطلب كمقبول؟ هذا يغيّر حالة الطلب فقط ولا ينفّذ أي تحويل أموال."
+    :"رفض طلب السحب؟ سيتم إعادة المبلغ المحجوز إلى الرصيد الافتراضي.";
+  if(!confirm(prompt))return;
+  try{await apiCall("admin_withdrawal_review",{requestId:x._key,approve:!!approve});await refreshAll();}
+  catch(e){alert(displayError(e));}
+}
 function payRender(){
   const box=$("paylog");box.innerHTML="";const pending=PL.filter(x=>x.status==="pending"),done=PL.filter(x=>x.status!=="pending");
   const note=el("div","card");note.appendChild(el("div","sec","رصيد افتراضي فقط — لا توجد تحويلات مالية"));note.appendChild(el("div","hint gray","طلبات اللاعبين هنا لزيادة رصيد تجريبي داخل الموقع فقط. الموافقة لا تنفّذ أي دفع أو تحويل أموال حقيقي."));box.appendChild(note);
   const s=el("div","card");s.appendChild(el("div","sec","⏳ طلبات الرصيد الافتراضي المعلقة ("+pending.length+")"));if(!pending.length)s.appendChild(el("div","hint gray","لا توجد طلبات معلقة."));
   pending.forEach(x=>{const c=el("div","acc");c.appendChild(el("div","line","👤 الحساب: "+x.name+" — الرقم: "+x.id));c.appendChild(el("div","line","⏰ الوقت: "+fdate(x.t)));c.appendChild(el("div","idbig",f(x.amt)+" رصيد افتراضي"));if(x.note)c.appendChild(el("div","line","ملاحظة اللاعب: "+x.note));const row=el("div","two");btn(row,"✅ موافقة وإضافة الرصيد","",()=>payAct(x._key,true));btn(row,"❌ رفض الطلب","r",()=>payAct(x._key,false));c.appendChild(row);s.appendChild(c);});box.appendChild(s);
+  const withdrawalsPending=WREQ.filter(x=>x.status==="pending");
+  const withdrawalsDone=WREQ.filter(x=>x.status!=="pending");
+  const ws=el("div","card");
+  ws.appendChild(el("div","sec","⏳ طلبات السحب المعلقة ("+withdrawalsPending.length+")"));
+  ws.appendChild(el("div","hint gray","المبلغ محجوز من الرصيد الافتراضي. الموافقة تسجل مراجعة الطلب فقط؛ الرفض يعيد المبلغ إلى رصيد اللاعب."));
+  if(!withdrawalsPending.length)ws.appendChild(el("div","hint gray","لا توجد طلبات سحب معلقة."));
+  withdrawalsPending.forEach(x=>{
+    const c=el("div","acc");
+    c.appendChild(el("div","line","👤 الحساب: "+x.name+" — الرقم: "+x.id));
+    c.appendChild(el("div","line","⏰ الوقت: "+fdate(x.t)));
+    c.appendChild(el("div","line","آخر 4 أرقام: "+String(x.phoneLast4||"—")));
+    c.appendChild(el("div","idbig",f(x.amt)+" رصيد افتراضي محجوز"));
+    const row=el("div","two");
+    btn(row,"✅ قبول الطلب","",()=>withdrawalAct(x._key,true));
+    btn(row,"❌ رفض وإرجاع الرصيد","r",()=>withdrawalAct(x._key,false));
+    c.appendChild(row);ws.appendChild(c);
+  });
+  box.appendChild(ws);
+  const wh=el("div","card");wh.appendChild(el("div","sec","سجل مراجعة طلبات السحب"));
+  if(!withdrawalsDone.length)wh.appendChild(el("div","hint gray","لا توجد طلبات منتهية."));
+  withdrawalsDone.slice(0,100).forEach(x=>wh.appendChild(el("div","line",
+    fdate(x.t)+" — "+x.name+" ("+x.id+") — "+f(x.amt)+" — "+(x.status==="approved"?"✅ مقبول":"❌ مرفوض"))));
+  box.appendChild(wh);
   const h=el("div","card");h.appendChild(el("div","sec","سجل الطلبات المنتهية"));if(!done.length)h.appendChild(el("div","hint gray","لا يوجد."));done.slice(0,100).forEach(x=>h.appendChild(el("div","line",fdate(x.t)+" — "+x.name+" ("+x.id+") — "+f(x.amt)+" — "+(x.status==="approved"?"✅ تمت الموافقة":"❌ مرفوض"))));box.appendChild(h);
 }
 function chatListRender(){
