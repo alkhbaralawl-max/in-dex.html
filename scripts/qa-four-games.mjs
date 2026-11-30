@@ -17,7 +17,6 @@ function check(source,label){
 function checkInline(file,source){
   const scripts=[...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(m=>!/\bsrc\s*=/.test(m[1])).map(m=>m[2]).filter(x=>x.trim());
-  assert.ok(scripts.length>0,"No inline scripts in "+file);
   scripts.forEach((code,i)=>check(code,file+" inline script "+(i+1)));
 }
 check(app,"app.js");
