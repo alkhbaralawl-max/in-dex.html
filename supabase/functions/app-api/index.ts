@@ -503,7 +503,7 @@ async function main(req:Request) {
       "logout","play","active_start","apple_pick","apple_cash","crash_tick","crash_cash",
       "sports_bet","sports_chain","chat_send","credit_request","admin_adjust","admin_status","admin_match_save",
       "admin_market_settle","admin_credit_review","admin_config_save","admin_chat_send",
-      "admin_create_account","admin_update_account","admin_set_sports_enabled","virtual_withdrawal","profile_update","admin_set_scale","admin_set_game_caps","admin_reset_stats","admin_delete_account","admin_match_delete","sports_feed_sync"
+      "admin_create_account","admin_update_account","admin_set_sports_enabled","virtual_withdrawal","virtual_withdrawal_request","admin_withdrawal_review","profile_update","admin_set_scale","admin_set_game_caps","admin_reset_stats","admin_delete_account","admin_match_delete","sports_feed_sync"
     ]);
     const {session,user}=await authenticate(db,req,writes.has(action));
     if(action==="sports_feed_sync") {
@@ -857,15 +857,18 @@ async function main(req:Request) {
     }
 
     if(action==="virtual_withdrawal") {
+      throw new HttpError(410,"legacy_immediate_withdrawal_disabled");
+    }
+    if(action==="virtual_withdrawal_request") {
       const amount=money(cleanNumber(body.amount,.01,10000000));
       const phoneNumber=String(body.phoneNumber||"").trim();
       const idempotencyKey=String(body.idempotencyKey||"");
-      if(!/^\\d{6,20}$/.test(phoneNumber)) throw new HttpError(400,"invalid_virtual_phone");
+      if(!/^[0-9]{6,20}$/.test(phoneNumber)) throw new HttpError(400,"invalid_virtual_phone");
       if(idempotencyKey.length<12||idempotencyKey.length>100) throw new HttpError(400,"invalid_idempotency_key");
-      const {data,error}=await db.rpc("create_virtual_withdrawal",{
+      const {data,error}=await db.rpc("create_virtual_withdrawal_request",{
         p_user_id:user.id,p_amount:amount,p_phone_number:phoneNumber,p_idempotency_key:idempotencyKey
       });
-      if(error) throw new HttpError(400,error.message||"virtual_withdrawal_failed");
+      if(error) throw new HttpError(400,error.message||"virtual_withdrawal_request_failed");
       return response({ok:true,...data,virtualOnly:true});
     }
 
@@ -911,7 +914,7 @@ async function main(req:Request) {
       const username=String(body.username||"").trim().toLowerCase();
       const password=String(body.password||"");
       if(!/^[a-z0-9_]{3,20}$/.test(username)) throw new HttpError(400,"invalid_username");
-      if(password.length<6||password.length>128||password.toLowerCase()===username) throw new HttpError(400,"password_policy");
+      if(password.length<10||password.length>128||password.toLowerCase()===username) throw new HttpError(400,"password_policy");
       let balance:number;
       if(body.initialBalance===null||body.initialBalance===undefined||String(body.initialBalance).trim()==="") {
         const {data:s,error}=await db.from("app_settings").select("initial_virtual_balance,new_accounts_start_at_zero").eq("singleton",true).single();
@@ -1037,6 +1040,29 @@ async function main(req:Request) {
         p_void:!!body.void
       });
       if(error) throw new HttpError(400,error.message||"market_settlement_failed");
+      return response({ok:true,...data});
+    }
+    if(action==="admin_withdrawal_requests") {
+      requireAdmin(user);
+      const {data,error}=await db.from("virtual_withdrawal_requests")
+        .select("id,user_id,amount,phone_last4,status,created_at,reviewed_at,reviewed_by")
+        .order("created_at",{ascending:false}).limit(300);
+      if(error) throw new HttpError(500,"withdrawal_requests_unavailable");
+      const ids=[...new Set((data||[]).map((x:any)=>x.user_id))];
+      const {data:users,error:userError}=ids.length?await db.from("app_users").select("id,username,legacy_user_id").in("id",ids):{data:[],error:null};
+      if(userError) throw new HttpError(500,"withdrawal_requests_unavailable");
+      const names=new Map((users||[]).map((x:any)=>[x.id,x]));
+      return response({requests:(data||[]).map((x:any)=>({
+        ...x,username:names.get(x.user_id)?.username||"—",
+        legacyUserId:names.get(x.user_id)?.legacy_user_id||null
+      }))});
+    }
+    if(action==="admin_withdrawal_review") {
+      requireAdmin(user);
+      const {data,error}=await db.rpc("admin_review_virtual_withdrawal_request",{
+        p_actor_user_id:user.id,p_request_id:String(body.requestId||""),p_approve:!!body.approve
+      });
+      if(error) throw new HttpError(400,error.message||"withdrawal_review_failed");
       return response({ok:true,...data});
     }
     if(action==="admin_credit_requests") {
