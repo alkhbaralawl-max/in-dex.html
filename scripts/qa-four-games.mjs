@@ -28,7 +28,10 @@ assert.ok(app.includes("sportsEnabled:false"));
 assert.ok(api.includes('const allowed:Record<string,string>={wwg:"slot",apple:"apple",wheel:"wheel",plinko:"plinko"}'));
 assert.ok(api.includes('const ENGINE_RTP:Record<string,number>={slot:93,apple:94,wheel:94.5,plinko:93}'));
 assert.ok(api.includes("outcome={bucket,multiplier,rows:8}"));
-assert.ok(api.includes('if(action.startsWith("sports_")) throw new HttpError(410,"sports_feature_removed");'));
+assert.ok(api.includes('action.startsWith("sports_")||action.startsWith("admin_match_")'));
+assert.ok(api.includes('action==="admin_set_scale"||action==="admin_set_game_caps"'));
+assert.ok(api.includes('game.engine==="plinko"'));
+assert.ok(api.includes("const PLINKO_WEIGHTS=[1,8,28,56,70,56,28,8,1];"));
 assert.ok(api.includes("const config=await appConfig(db),sportsEnabled=false;"));
 assert.ok(app.includes('apiCall("virtual_withdrawal_request"'));
 assert.ok(!app.includes('apiCall("virtual_withdrawal",'));
@@ -43,6 +46,8 @@ assert.ok(migration.includes("create_virtual_withdrawal_request"));
 assert.ok(migration.includes("admin_review_virtual_withdrawal_request"));
 assert.ok(migration.includes("virtual_withdrawal_refund"));
 assert.ok(migration.toLowerCase().includes("for update"));
+assert.ok(migration.includes("legacy_immediate_withdrawal_disabled"));
+assert.ok(migration.includes("from public, anon, authenticated, service_role"));
 
 const BET=100, round=x=>Math.round(x*100)/100;
 function rng(seed){return()=>{let t=seed+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
