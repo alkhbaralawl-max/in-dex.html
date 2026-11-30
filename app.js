@@ -41,16 +41,14 @@ function capOf(g){
 }
 
 
-const BASE={slot:93,apple:94,rocket:93,crash:93,wheel:94.5,dice:94};
-const THEME={slot:["#7b4b22","#ffd778","#2a1234"],apple:["#2f6f52","#5bdb9b","#102b22"],rocket:["#52216f","#b65bff","#180b2a"],crash:["#42205b","#a83cff","#160b24"],wheel:["#4b2a8a","#a56bff","#1d1040"],dice:["#194b45","#56d1a1","#061b20"]};
-const EMO={slot:"🎰",apple:"🍎",rocket:"🚀",crash:"📈",wheel:"🎡",dice:"🎲"};
+const BASE={slot:93,apple:94,wheel:94.5,plinko:93};
+const THEME={slot:["#7b4b22","#ffd778","#2a1234"],apple:["#2f6f52","#5bdb9b","#102b22"],wheel:["#245A91","#9BCBFA","#0B1E3A"],plinko:["#184B65","#6ED6D0","#071D2D"]};
+const EMO={slot:"🎰",apple:"🍎",wheel:"🎡",plinko:"🎯"};
 const DEFG=[
 {id:"wwg",name:"Wild West Gold",desc:"سلوت غربي بثلاث بكرات ورموز نادرة صعبة",engine:"slot",cat:"سلوت",tag:"سلوت",order:1},
 {id:"apple",name:"Apple Of Fortune",desc:"اختار تفاحة آمنة وكمّل لأعلى مضاعف",engine:"apple",cat:"تفاح",tag:"تفاح",order:2},
-{id:"rocket",name:"لعبة الطيارة",desc:"تابع صعود الطيارة واسحب قبل انتهاء الجولة",engine:"rocket",cat:"الطيارة",tag:"الطيارة",order:3},
-{id:"wheel",name:"Spin and Win",desc:"عجلة الحظ بجوائز متفاوتة",engine:"wheel",cat:"عجلة",tag:"عجلة",order:4},
-{id:"crash",name:"Crash",desc:"المنحنى يرتفع... اسحب قبل الانهيار",engine:"crash",cat:"كراش",tag:"كراش",order:5},
-{id:"dice",name:"Dice Duel",desc:"اختار أقل من 7 أو 7 بالضبط أو أعلى من 7 في تحدي النرد",engine:"dice",cat:"النرد",tag:"النرد",order:6}];
+{id:"wheel",name:"Spin and Win",desc:"عجلة الحظ بجوائز متفاوتة",engine:"wheel",cat:"عجلة",tag:"عجلة",order:3},
+{id:"plinko",name:"Plinko",desc:"أسقط الكرة واستنى تستقر في خانة المضاعف",engine:"plinko",cat:"بلينكو",tag:"بلينكو",order:4}];
 const DEFT={
 title:"ركن الغرب",subtitle:"تجربة توعوية",
 ribbon:"🔒 تجربة توعوية • الرصيد وهمي بالكامل • لا إيداع ولا سحب حقيقي",
@@ -96,7 +94,7 @@ function merge(c){
   C={texts:t,colors:Object.assign({},DEFCOL,c.colors||{}),settings:Object.assign({},DEFS,c.settings||{}),games:c.games||{},pages:c.pages||{},matches:c.matches||{}};
 }
 function games(){
-  const allowed=new Set(["wwg","apple","rocket","crash","wheel","dice"]);
+  const allowed=new Set(["wwg","apple","wheel","plinko"]);
   const m={};DEFG.forEach(g=>m[g.id]=Object.assign({},g));
   const o=C.games||{};
   for(const id in o)if(allowed.has(id))m[id]=Object.assign(m[id]||{id:id},o[id],{id:id});
@@ -1614,3 +1612,50 @@ async function diceRoll(g,pick){
     $("dicePair").classList.remove("rolling");hold=false;busy=false;upd();gmsg(e.message||C.texts.errNet,"er");
   }
 }
+
+
+/* ======== Plinko: server-decided bucket and payout ======== */
+ENG.plinko={open(g,b){
+  const pegRows=Array.from({length:8},(_,row)=>{
+    const count=row+2,top=10+row*10.2;
+    return Array.from({length:count},(_,col)=>'<i class="plpeg" style="left:'+(((col+1)/(count+1))*100).toFixed(2)+'%;top:'+top.toFixed(2)+'%"></i>').join("");
+  }).join("");
+  const buckets=Array.from({length:9},(_,i)=>'<div class="plbk" data-plinko-bucket="'+i+'">'+(i+1)+'</div>').join("");
+  b.innerHTML='<div class="gc"><div class="sm2">الكرة تسقط عبر 8 صفوف. نتيجة الخانة والمضاعف يحددهما الخادم.</div>'+
+    '<div class="plbd" id="plBoard">'+pegRows+'<div class="plball" id="plBall"></div></div>'+
+    '<div class="plbuckets" id="plBuckets">'+buckets+'</div><div class="gmsg" id="plinkoStatus">حط الرهان واضغط إسقاط الكرة</div></div>'+
+    betBox("",'<button class="btn y full" id="plinkoGo">🎯 أسقط الكرة</button>')+
+    rulesBox(tpl("تتحرك الكرة عبر 8 صفوف وتستقر في واحدة من 9 خانات. اختيار الخانة والمضاعف يتمان عشوائيًا على الخادم. العائد النظري {rtp}% للجميع.",{rtp:rtpOf(g)}))+histBox;
+  bindBet(b);
+  safeClick($("plinkoGo"),async()=>{
+    if(busy||!U)return;
+    const bet=getBet();if(!(bet>0))return gmsg(C.texts.errBetVal,"er");
+    lastAction=Date.now();busy=true;hold=true;$("plinkoGo").disabled=true;
+    $("plinkoStatus").textContent="الكرة بتتحرك...";
+    try{
+      const data=await apiCall("play",{gameId:g.id,stake:bet,idempotencyKey:crypto.randomUUID()});
+      const outcome=data.outcome||{},bucket=Math.max(0,Math.min(8,Math.floor(Number(outcome.bucket)||0)));
+      const ball=$("plBall"),steps=8,chosen=new Set();
+      if(bucket>0)for(let i=0;i<bucket;i++)chosen.add(Math.floor((i+.5)*steps/bucket));
+      let rights=0;
+      for(let i=0;i<steps;i++){
+        if(chosen.has(i))rights++;
+        const left=50+(rights-(i+1-rights))*5.2;
+        ball.style.left=Math.max(3,Math.min(97,left))+"%";
+        ball.style.top=(8+(i+1)*10.5)+"%";
+        await sleep(115);
+      }
+      const slots=$("plBuckets").querySelectorAll(".plbk");
+      slots.forEach((x,i)=>x.classList.toggle("hit",i===bucket));
+      const multiplier=Number(outcome.multiplier)||0;
+      $("plinkoStatus").textContent="الخانة "+(bucket+1)+" من 9 • المضاعف ×"+multiplier.toFixed(4);
+      U.balance=Number(data.balance);hold=false;busy=false;render();
+      result(Number(data.payout),bet,"Plinko: الخانة "+(bucket+1)+" • ×"+multiplier.toFixed(4));
+      refreshMe(false).then(()=>render()).catch(()=>{});
+    }catch(e){
+      hold=false;busy=false;upd();$("plinkoStatus").textContent="تعذر تنفيذ الجولة. حاول مرة أخرى.";
+      gmsg(e.message||C.texts.errNet,"er");
+    }
+  });
+  cur.upd=()=>{base();$("hist").innerHTML=histHTML(g);$("plinkoGo").disabled=busy;};
+}};
