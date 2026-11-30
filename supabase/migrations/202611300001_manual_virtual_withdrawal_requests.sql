@@ -1,5 +1,5 @@
--- Safe manual virtual withdrawal workflow.
--- Apply ONLY to an isolated Supabase preview branch after review. Never run against production without backup.
+-- Production migration: manual review for virtual-credit withdrawal requests.
+-- This creates no payment gateway and does not send or receive real money.
 begin;
 
 create table if not exists public.virtual_withdrawal_requests (
@@ -181,5 +181,24 @@ revoke all on function public.create_virtual_withdrawal_request(uuid,numeric,tex
 revoke all on function public.admin_review_virtual_withdrawal_request(uuid,uuid,boolean) from public, anon, authenticated;
 grant execute on function public.create_virtual_withdrawal_request(uuid,numeric,text,text) to service_role;
 grant execute on function public.admin_review_virtual_withdrawal_request(uuid,uuid,boolean) to service_role;
+
+-- Disable the previous immediate-settlement routine so stale clients cannot
+-- mark a virtual withdrawal as completed immediately.
+create or replace function public.create_virtual_withdrawal(
+  p_user_id uuid,
+  p_amount numeric,
+  p_phone_number text,
+  p_idempotency_key text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+begin
+  raise exception 'legacy_immediate_withdrawal_disabled' using errcode='0A000';
+end;
+$fn$;
+
+revoke all on function public.create_virtual_withdrawal(uuid,numeric,text,text) from public, anon, authenticated, service_role;
 
 commit;
